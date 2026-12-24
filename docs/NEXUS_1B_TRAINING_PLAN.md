@@ -72,3 +72,25 @@ Antes de iniciar a meta:
 4. congelar o tokenizador;
 5. monitorar perda, gradientes, uso de GPU, armazenamento e checkpoints;
 6. avaliar qualidade em português e exportação/execução Android antes de publicar.
+
+
+## Etapas locais grandes no Android
+
+Foi adicionado `training/run_mobile_training.sh` para executar uma etapa limitada e retomar pelo checkpoint no armazenamento local. Configuração padrão por etapa:
+- até 1.000 passos;
+- batch 1 e contexto máximo 128;
+- arquitetura compacta de treino: 128 dimensões, 4 cabeças e 2 camadas;
+- checkpoint a cada 100 passos;
+- CPU, sem exigir CUDA.
+
+Exemplo:
+
+```bash
+bash training/run_mobile_training.sh /caminho/corpus.txt /caminho/tokenizer.json /caminho/nexus-last.pt
+```
+
+A cada nova execução, o script detecta o checkpoint e retoma. É possível ajustar o tamanho da etapa com a variável `NEXUS_STAGE_STEPS`, por exemplo `NEXUS_STAGE_STEPS=1500`, mas etapas maiores aumentam o tempo e o aquecimento.
+
+**Compatibilidade importante:** o script requer que o ambiente Python no Android consiga importar PyTorch. O APK GOD/ONNX é para inferência e não fornece, por si só, PyTorch para treinamento. Se o ambiente Android não tiver PyTorch funcional, a etapa não começa; não há treinamento em segundo plano mágico.
+
+Não executar por horas sem supervisão, não treinar enquanto o aparelho estiver quente, e interromper se houver aquecimento desconfortável ou alertas térmicos. O corpus-semente atual continua pequeno demais para treino de qualidade ou para representar 1 bilhão de tokens únicos.
