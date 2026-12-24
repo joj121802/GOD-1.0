@@ -1,4 +1,4 @@
-"""Run a trained GOD checkpoint locally with no network access."""
+"""Run a trained Nexus 1.0 checkpoint locally with no network access."""
 
 from __future__ import annotations
 
@@ -8,7 +8,8 @@ from pathlib import Path
 import torch
 
 from training.model.config import TransformerConfig
-from training.model.transformer import GODTransformer
+from training.model.transformer import NexusTransformer
+from training.model.identity import MODEL_ID, MODEL_NAME, MODEL_VERSION
 from training.model.train import sha256_file
 from training.tokenizer.bpe import ByteBPETokenizer
 
@@ -17,7 +18,7 @@ def load_model(
     checkpoint_path: str | Path,
     tokenizer_path: str | Path,
     device: torch.device,
-) -> tuple[GODTransformer, ByteBPETokenizer]:
+) -> tuple[NexusTransformer, ByteBPETokenizer]:
     checkpoint_file = Path(checkpoint_path)
     tokenizer_file = Path(tokenizer_path)
     tokenizer = ByteBPETokenizer.load(tokenizer_file)
@@ -26,20 +27,22 @@ def load_model(
     if not isinstance(checkpoint, dict):
         raise ValueError("Invalid GOD checkpoint: expected a dictionary")
     if checkpoint.get("format") != "god-transformer" or checkpoint.get("format_version") != 1:
-        raise ValueError("Unsupported GOD checkpoint format or version")
+        raise ValueError("Unsupported Nexus checkpoint format or version")
+    if (checkpoint.get("model_id"), checkpoint.get("model_name"), checkpoint.get("model_version")) != (MODEL_ID, MODEL_NAME, MODEL_VERSION):
+        raise ValueError("Checkpoint is not a Nexus 1.0 model")
     if checkpoint.get("tokenizer_sha256") != sha256_file(tokenizer_file):
         raise ValueError("Tokenizer hash does not match the checkpoint")
     config = TransformerConfig.from_dict(checkpoint["model_config"])
     if config.vocab_size != tokenizer.vocab_size:
         raise ValueError("Checkpoint vocabulary size does not match tokenizer")
-    model = GODTransformer(config).to(device)
+    model = NexusTransformer(config).to(device)
     model.load_state_dict(checkpoint["model_state_dict"], strict=True)
     model.eval()
     return model, tokenizer
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Gera texto localmente com um checkpoint GOD treinado.")
+    parser = argparse.ArgumentParser(description="Gera texto localmente com um checkpoint Nexus 1.0 treinado.")
     parser.add_argument("--checkpoint", required=True, type=Path)
     parser.add_argument("--tokenizer", required=True, type=Path)
     parser.add_argument("--prompt", required=True)
