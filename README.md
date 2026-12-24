@@ -10,6 +10,8 @@
 - Tokenizador byte-level BPE em Python e Kotlin, com vocabulário JSON compartilhado.
 - Transformer decoder-only em PyTorch: embeddings, atenção causal multi-head, blocos residuais Pre-LN, FFN GELU e projeção de vocabulário.
 - Pipeline inicial de treinamento com corpus local, divisão treino/validação, AdamW, clipping de gradiente e checkpoint com hashes.
+- Exportador ONNX com manifesto de integridade (hashes do modelo e do tokenizador).
+- Runtime ONNX em Kotlin/Android com validação dos arquivos, inferência local e amostragem autoregressiva.
 - Testes automatizados para tokenizador, arquitetura, causalidade, perda, gradientes, geração e amostragem de dados.
 - GitHub Actions para testes Python, testes Android e compilação do APK Debug.
 - Aplicativo sem permissão INTERNET nesta fase.
@@ -18,10 +20,10 @@
 
 - Corpus de produção selecionado, auditado e licenciado.
 - Pesos treinados e avaliados em corpus adequado.
-- Runtime de inferência otimizado e integrado ao Android.
+- Arquivo ONNX treinado, exportado e instalado no Android.
 - Geração neural disponível na interface do aplicativo.
 
-A interface Android não deve fingir que gera respostas enquanto os pesos e o runtime não estiverem integrados.
+A interface Android não deve fingir que gera respostas enquanto não houver vocabulário de produção, pesos treinados e arquivo ONNX validado instalado.
 
 ## Testes Python
 
@@ -56,7 +58,7 @@ python -m training.model.train \
   --steps 1000
 ~~~
 
-O script registra perdas de treino/validação e salva o melhor checkpoint. Para geração local de teste após um treinamento real, use `python -m training.model.inference --checkpoint build/god-checkpoint.pt --tokenizer build/tokenizer.json --prompt "Olá, GOD!"`. Os padrões de arquitetura são modestos para desenvolvimento; treinamento de qualidade exige dados adequados, avaliação e recursos computacionais suficientes. O checkpoint ainda não é um formato Android.
+O script registra perdas de treino/validação e salva o melhor checkpoint. Para geração local de teste após um treinamento real, use `python -m training.model.inference --checkpoint build/god-checkpoint.pt --tokenizer build/tokenizer.json --prompt "Olá, GOD!"`. Para exportar o modelo validado para o runtime Android, use `python -m training.model.export_onnx --checkpoint build/god-checkpoint.pt --tokenizer build/tokenizer.json --output build/god-model.onnx`; isso também cria `build/god-model.onnx.json`. Os padrões de arquitetura são modestos para desenvolvimento; treinamento de qualidade exige dados adequados, avaliação e recursos computacionais suficientes.
 
 ## Requisitos Android
 
@@ -66,6 +68,7 @@ O script registra perdas de treino/validação e salva o melhor checkpoint. Para
 - Kotlin 2.2.21.
 - Gradle 8.13.
 - Compose BOM 2025.12.00.
+- ONNX Runtime Android 1.32.0.
 
 Compile o app com:
 
