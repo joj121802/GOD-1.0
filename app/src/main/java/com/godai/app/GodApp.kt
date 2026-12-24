@@ -113,7 +113,7 @@ fun GODApp() {
     fun sendMessage() {
         val userText = prompt.trim()
         if (userText.isEmpty() || !readiness.canGenerate || isGenerating) return
-        val history = messages + ("Você" to userText)
+        val history = (messages + ("Você" to userText)).takeLast(40)
         val modelPrompt = history.joinToString("\n") { (role, text) -> "$role: $text" } + "\nGOD:"
         messages = history
         prompt = ""
