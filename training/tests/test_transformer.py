@@ -1,6 +1,7 @@
 """Unit tests for the GOD decoder-only Transformer."""
 
 import unittest
+from unittest.mock import patch
 
 import torch
 
@@ -67,6 +68,19 @@ class GODTransformerTests(unittest.TestCase):
         self.assertEqual(tuple(generated.shape), (1, 7))
         self.assertTrue(torch.equal(generated[:, :3], prompt))
         self.assertTrue(torch.all((generated >= 0) & (generated < 300)).item())
+
+    def test_generation_stops_after_eos(self):
+        prompt = torch.tensor([[1, 7, 9]])
+        with patch("torch.multinomial", return_value=torch.tensor([[2]])):
+            generated = self.model.generate(
+                prompt, max_new_tokens=5, eos_token_id=2
+            )
+        self.assertEqual((1, 4), tuple(generated.shape))
+        self.assertEqual(2, generated[0, -1].item())
+
+    def test_rejects_invalid_eos_id(self):
+        with self.assertRaises(ValueError):
+            self.model.generate(torch.tensor([[1]]), max_new_tokens=1, eos_token_id=300)
 
     def test_rejects_context_overflow(self):
         tokens = torch.randint(0, 300, (1, 17))
