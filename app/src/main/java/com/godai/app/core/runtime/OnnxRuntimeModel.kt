@@ -69,6 +69,7 @@ class OnnxRuntimeModel private constructor(
 
         val generated = tokenizer.encode(prompt, addBos = true).toMutableList()
         if (generated.isEmpty()) generated.add(ByteBpeTokenizer.BOS_ID)
+        val promptTokenCount = generated.size
         val random = Random(seed)
 
         var step = 0
@@ -80,7 +81,8 @@ class OnnxRuntimeModel private constructor(
             if (next == ByteBpeTokenizer.EOS_ID) break
             step += 1
         }
-        return tokenizer.decode(generated)
+        // The chat UI displays the prompt separately, so return only newly generated text.
+        return tokenizer.decode(generated.drop(promptTokenCount))
     }
 
     private fun sampleToken(
