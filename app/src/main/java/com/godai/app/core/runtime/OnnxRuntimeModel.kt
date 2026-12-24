@@ -7,7 +7,6 @@ import com.godai.app.core.tokenizer.ByteBpeTokenizer
 import com.google.gson.JsonParser
 import java.io.File
 import java.io.FileInputStream
-import java.math.BigDecimal
 import java.nio.LongBuffer
 import java.security.MessageDigest
 import kotlin.math.exp
@@ -39,7 +38,7 @@ class OnnxRuntimeModel private constructor(
         OnnxTensor.createTensor(environment, LongBuffer.wrap(tokenIds), shape).use { input ->
             session.run(mapOf(inputName to input)).use { result ->
                 val output = result.get(outputName).orElseThrow { IllegalStateException("Missing logits output.") } as? OnnxTensor
-                    ?: throw IllegalStateException("The ONNX model did not return a tensor.")
+                    ?: throw IllegalStateException("The ONNX logits output is not a tensor.")
                 @Suppress("UNCHECKED_CAST")
                 val values = output.value as? Array<Array<FloatArray>>
                     ?: throw IllegalStateException("Unexpected ONNX logits tensor shape.")
