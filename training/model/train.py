@@ -101,8 +101,14 @@ def main() -> None:
     training_documents = documents[validation_count:]
 
     tokenizer = ByteBPETokenizer.load(args.tokenizer)
-    training_sequences = encode_documents(training_documents, tokenizer, args.block_size)
-    validation_sequences = encode_documents(validation_documents, tokenizer, args.block_size)
+    training_sequences = encode_documents(training_documents, tokenizer, block_size=1)
+    validation_sequences = encode_documents(validation_documents, tokenizer, block_size=1)
+    longest_training = max(len(sequence) - 1 for sequence in training_sequences)
+    longest_validation = max(len(sequence) - 1 for sequence in validation_sequences)
+    block_size = min(args.block_size, longest_training, longest_validation)
+    if block_size < 1:
+        parser.error("Treino e validação precisam conter tokens suficientes para prever o próximo token.")
+    print(f"Contexto efetivo: {block_size} tokens (limite solicitado: {args.block_size})")
 
     config = TransformerConfig(
         vocab_size=tokenizer.vocab_size,
@@ -110,7 +116,7 @@ def main() -> None:
         n_heads=args.heads,
         n_layers=args.layers,
         d_ff=args.d_ff,
-        max_seq_len=args.block_size,
+        max_seq_len=block_size,
         dropout=args.dropout,
     )
     model = GODTransformer(config).to(device)
@@ -130,7 +136,7 @@ def main() -> None:
     for step in range(1, args.steps + 1):
         model.train()
         inputs, targets = sample_batch(
-            training_sequences, args.batch_size, args.block_size,
+            training_sequences, args.batch_size, block_size,
             rng=batch_rng, device=device
         )
         optimizer.zero_grad(set_to_none=True)
@@ -143,7 +149,7 @@ def main() -> None:
         if step == 1 or step % args.eval_interval == 0 or step == args.steps:
             train_loss = evaluate(
                 model, training_sequences, batch_size=args.batch_size,
-                block_size=args.block_size, batches=args.eval_batches,
+                block_size=block_size, batches=args.eval_batches,
                 rng=eval_rng, device=device
             )
             validation_loss = evaluate(
