@@ -1,13 +1,14 @@
 # GOD 1.0 Transformer
 
 The model is a decoder-only, autoregressive Transformer implemented with
-PyTorch modules in `training/model/`.
+PyTorch modules in `training/model/`. Android inference uses ONNX Runtime
+locally; the architecture and weights remain GOD project artifacts.
 
 ## Architecture
 
 - Token embeddings and learned positional embeddings
 - Pre-LayerNorm residual blocks
-- Causal multi-head self-attention
+- Explicit causal multi-head self-attention
 - GELU feed-forward network
 - Final LayerNorm and vocabulary projection
 - Tied token-embedding and output-projection weights
@@ -38,9 +39,9 @@ Use only a corpus you are authorized to use and whose license permits this
 training use. The included demo corpus is synthetic and is not a useful
 conversational training dataset.
 
-## Local generation
+## Local generation and ONNX export
 
-After a real training run, the checkpoint can be loaded without network access:
+After a real training run, the checkpoint can be tested locally:
 
 ```bash
 python -m training.model.inference \
@@ -49,9 +50,30 @@ python -m training.model.inference \
   --prompt "Olá, GOD!"
 ```
 
-The loader verifies the checkpoint format, tokenizer SHA-256 and vocabulary
-size before loading model weights. Randomly initialized or untrained weights
-will not provide useful conversation.
+Export the same checkpoint for Android:
+
+```bash
+python -m training.model.export_onnx \
+  --checkpoint god-checkpoint.pt \
+  --tokenizer tokenizer.json \
+  --output god-model.onnx
+```
+
+The exporter checks the ONNX graph and creates a companion
+`god-model.onnx.json` manifest. It records model dimensions and SHA-256
+hashes for both the ONNX file and tokenizer. Android verifies these hashes
+before opening a local inference session.
+
+## Android runtime
+
+The Android module uses
+`com.microsoft.onnxruntime:onnxruntime-android:1.32.0`. The Kotlin runtime
+loads local model, manifest and tokenizer files, checks their hashes and
+vocabulary compatibility, and generates tokens without a network connection.
+
+The runtime code is implemented, but no trained ONNX model or production
+tokenizer is currently included in the app. Generation remains disabled until
+those files exist and have been validated on a real device.
 
 ## Development tests
 
@@ -60,14 +82,16 @@ python -m unittest discover -s training/tests -v
 ```
 
 Tests cover tensor shapes, causal isolation, finite loss and gradients,
-generation, data encoding, and next-token batch sampling.
+generation, data encoding, next-token batch sampling, checkpoint integrity
+and ONNX graph export.
 
 ## Checkpoint contents
 
 The checkpoint stores a format/version marker, model config, model and
 optimizer state, training step, best validation loss, SHA-256 hashes of the
-tokenizer and corpus, and the training seed. It is a PyTorch checkpoint for
-the training environment, not yet an Android runtime format.
+tokenizer and corpus, corpus source/license metadata, and the training seed.
+It is a PyTorch checkpoint for the training environment, not the Android
+runtime format.
 
 ## Current limitation
 
