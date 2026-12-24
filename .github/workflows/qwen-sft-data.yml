@@ -1,6 +1,12 @@
 name: Prepare Qwen Portuguese SFT dataset
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/qwen-sft-data.yml'
+      - 'training/qwen/**'
+      - 'docs/QWEN_SFT.md'
   workflow_dispatch:
     inputs:
       max_per_category:
