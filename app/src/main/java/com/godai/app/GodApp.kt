@@ -57,7 +57,7 @@ fun GODApp() {
     var modelUri by remember { mutableStateOf<Uri?>(null) }
     var manifestUri by remember { mutableStateOf<Uri?>(null) }
     var tokenizerUri by remember { mutableStateOf<Uri?>(null) }
-    var installStatus by remember { mutableStateOf("Selecione os três arquivos do pacote GOD.") }
+    var installStatus by remember { mutableStateOf("Verificando o pacote Nexus integrado ao aplicativo…") }
     var isInstalling by remember { mutableStateOf(false) }
     var isGenerating by remember { mutableStateOf(false) }
     var prompt by remember { mutableStateOf("") }
@@ -74,14 +74,27 @@ fun GODApp() {
     }
 
     LaunchedEffect(installer) {
-        val validBundle = withContext(Dispatchers.IO) { installer.validateInstalledModel() }
-        if (validBundle) {
-            readiness = readiness.copy(
-                productionTokenizerAvailable = true,
-                weightsAvailable = true,
-                onnxModelAvailable = true
-            )
-            installStatus = "Pacote GOD validado e pronto para uso offline."
+        try {
+            val validBundle = withContext(Dispatchers.IO) {
+                if (installer.validateInstalledModel()) {
+                    true
+                } else {
+                    installer.installBundledAssets()
+                    installer.validateInstalledModel()
+                }
+            }
+            if (validBundle) {
+                readiness = readiness.copy(
+                    productionTokenizerAvailable = true,
+                    weightsAvailable = true,
+                    onnxModelAvailable = true
+                )
+                installStatus = "Nexus 1.0 integrado, validado e pronto para uso offline."
+            } else {
+                installStatus = "O pacote Nexus não passou pela validação."
+            }
+        } catch (error: Exception) {
+            installStatus = "Pacote integrado indisponível: ${error.message ?: "erro desconhecido"}"
         }
     }
 
@@ -169,12 +182,12 @@ fun GODApp() {
                                 style = MaterialTheme.typography.labelLarge
                             )
                             Text(
-                                if (readiness.canGenerate) "Nexus 1.0 está pronto para inferência offline" else "Nexus 1.0: arquitetura Transformer implementada",
+                                if (readiness.canGenerate) "Nexus 1.0 está pronto para inferência offline" else "Nexus 1.0: preparando o modelo neural próprio",
                                 style = MaterialTheme.typography.titleLarge
                             )
                             Text(
                                 if (readiness.canGenerate) "As respostas são geradas localmente pelo modelo instalado. Nenhuma API externa é chamada."
-                                else "O tokenizador BPE, a arquitetura neural Nexus 1.0 e o runtime ONNX já existem. Instale um pacote Nexus 1.0 treinado na aba Modelo para habilitar a conversa."
+                                else "O aplicativo verifica e instala automaticamente o modelo Nexus incluído no APK. A conversa será habilitada após a validação local."
                             )
                         }
                     }
@@ -230,7 +243,7 @@ fun GODApp() {
                     Text("Geração habilitada: ${if (readiness.canGenerate) "sim" else "não"}")
                     HorizontalDivider()
                     Text("Instalar pacote local", style = MaterialTheme.typography.titleMedium)
-                    Text("Selecione o arquivo ONNX, o manifesto JSON e o tokenizer JSON exportados pelo Nexus 1.0. Os arquivos são copiados para o armazenamento privado do app e validados antes de substituir qualquer pacote anterior.")
+                    Text("O Nexus incluído no APK é instalado automaticamente. Se desejar substituir o pacote, selecione outro modelo ONNX, manifesto e tokenizador. Os arquivos são validados antes da substituição.")
                     Button(onClick = { modelPicker.launch(arrayOf("application/octet-stream", "application/onnx", "*/*")) }, modifier = Modifier.fillMaxWidth()) {
                         Text(if (modelUri == null) "1. Selecionar modelo .onnx" else "1. Modelo selecionado")
                     }
