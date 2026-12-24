@@ -158,6 +158,7 @@ fun GODApp() {
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text("GOD 1.0", style = MaterialTheme.typography.headlineLarge)
+            Text("NEXUS 1.0 • MODELO NEURAL PRÓPRIO", color = MaterialTheme.colorScheme.primary)
             Text("INTELIGÊNCIA LOCAL EM CONSTRUÇÃO", color = MaterialTheme.colorScheme.primary)
             when (page) {
                 0 -> {
@@ -168,12 +169,12 @@ fun GODApp() {
                                 style = MaterialTheme.typography.labelLarge
                             )
                             Text(
-                                if (readiness.canGenerate) "GOD está pronto para inferência offline" else "Arquitetura Transformer implementada",
+                                if (readiness.canGenerate) "Nexus 1.0 está pronto para inferência offline" else "Nexus 1.0: arquitetura Transformer implementada",
                                 style = MaterialTheme.typography.titleLarge
                             )
                             Text(
                                 if (readiness.canGenerate) "As respostas são geradas localmente pelo modelo instalado. Nenhuma API externa é chamada."
-                                else "O tokenizador BPE, a arquitetura neural e o runtime ONNX já existem. Instale um pacote GOD treinado na aba Modelo para habilitar a conversa."
+                                else "O tokenizador BPE, a arquitetura neural Nexus 1.0 e o runtime ONNX já existem. Instale um pacote Nexus 1.0 treinado na aba Modelo para habilitar a conversa."
                             )
                         }
                     }
@@ -229,7 +230,7 @@ fun GODApp() {
                     Text("Geração habilitada: ${if (readiness.canGenerate) "sim" else "não"}")
                     HorizontalDivider()
                     Text("Instalar pacote local", style = MaterialTheme.typography.titleMedium)
-                    Text("Selecione o arquivo ONNX, o manifesto JSON e o tokenizer JSON exportados pelo GOD. Os arquivos são copiados para o armazenamento privado do app e validados antes de substituir qualquer pacote anterior.")
+                    Text("Selecione o arquivo ONNX, o manifesto JSON e o tokenizer JSON exportados pelo Nexus 1.0. Os arquivos são copiados para o armazenamento privado do app e validados antes de substituir qualquer pacote anterior.")
                     Button(onClick = { modelPicker.launch(arrayOf("application/octet-stream", "application/onnx", "*/*")) }, modifier = Modifier.fillMaxWidth()) {
                         Text(if (modelUri == null) "1. Selecionar modelo .onnx" else "1. Modelo selecionado")
                     }
