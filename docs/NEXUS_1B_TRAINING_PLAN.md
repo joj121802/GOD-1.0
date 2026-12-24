@@ -2,37 +2,73 @@
 
 ## Meta
 
-A meta de escala é processar 1.000.000.000 de tokens de entrada durante o pré-treinamento do Nexus, mantendo os pesos inicializados aleatoriamente e a arquitetura Transformer desenvolvida neste repositório.
+A meta é processar 1.000.000.000 de tokens de entrada durante o pré-treinamento do Transformer original do Nexus, com pesos inicializados aleatoriamente.
 
-"Tokens processados" não significa 1 bilhão de tokens únicos. O relatório de cada execução deve distinguir:
-- tokens processados pelo otimizador;
-- tokens únicos disponíveis no corpus;
-- número de épocas aproximadas sobre o corpus;
-- tokens reservados para validação e avaliação.
+Tokens processados não significam 1 bilhão de tokens únicos. O projeto deve acompanhar tokens processados, tamanho do corpus, épocas aproximadas, origem/licença e validação.
 
-## Contabilidade
+## Treinamento recuperável
 
-O script `training/model/train.py` aceita `--target-tokens`. Cada passo processa aproximadamente:
+O script `training/model/train.py` agora oferece:
+- `--target-tokens`: meta total acumulada;
+- `--max-steps`: limita o tamanho de cada etapa;
+- `--checkpoint-interval`: salva checkpoints periodicamente;
+- `--resume`: restaura pesos, otimizador e estados aleatórios para continuar;
+- verificação de hashes do corpus e tokenizador, bloqueando retomadas com dados diferentes;
+- gravação atômica do checkpoint para reduzir risco de arquivo incompleto.
 
-`batch_size × contexto_efetivo`
+Exemplo de uma etapa:
 
-O número de passos é arredondado para cima para alcançar ou ultrapassar o orçamento solicitado. O checkpoint registra `tokens_seen`, `tokens_per_step` e `target_tokens`. Sem `--target-tokens`, o comportamento antigo baseado em `--steps` permanece.
+```bash
+python -m training.model.train \
+  --corpus /dados/corpus.txt \
+  --corpus-source "Origem documentada" \
+  --corpus-license "Licença/autorização verificada" \
+  --tokenizer /dados/tokenizer.json \
+  --output /dados/estado/nexus-last.pt \
+  --target-tokens 1000000000 \
+  --max-steps 1000 \
+  --checkpoint-interval 50 \
+  --resume /dados/estado/nexus-last.pt \
+  --device cuda
+```
 
-Exemplo: batch 8 e contexto 512 processam 4.096 tokens por passo. Um orçamento de 1.000.000.000 exige aproximadamente 244.141 passos. Isso é apenas contabilidade, não uma estimativa de tempo garantida.
+Na primeira execução, omita `--resume`. Nas seguintes, mantenha o mesmo checkpoint, corpus, tokenizador e configuração.
 
-## Portões obrigatórios antes do treino de escala
+## Execução automática agendada
 
-1. Adicionar um corpus de produção com origem, licença e autorização verificáveis.
-2. Medir tamanho, idioma, duplicatas, qualidade e distribuição do corpus.
-3. Manter conjuntos de treino, validação e teste sem vazamento entre eles.
-4. Congelar e versionar o tokenizer antes do treino principal.
-5. Usar infraestrutura de treinamento adequada, preferencialmente GPU com memória suficiente e armazenamento persistente.
-6. Salvar checkpoints recuperáveis e registrar hashes dos dados, tokenizer, código e configuração.
-7. Avaliar perplexidade e qualidade em português em um conjunto de teste separado.
-8. Validar exportação ONNX e execução real no Android antes de publicar o modelo.
+O workflow `.github/workflows/nexus-continuous-training.yml` foi adicionado. Ele:
+- pode ser iniciado manualmente em Actions;
+- agenda uma etapa a cada seis horas;
+- executa até 1.000 passos por etapa;
+- retoma do checkpoint persistente;
+- exige um runner próprio com etiquetas `self-hosted`, `linux`, `x64`, `gpu`, CUDA e armazenamento persistente.
 
-## Limitação atual
+### Configuração obrigatória no GitHub
 
-O corpus-semente do projeto é pequeno e serve apenas para testes técnicos. Repeti-lo até contar 1 bilhão de tokens causaria sobreajuste e não produziria conhecimento linguístico amplo. O workflow Android CI também é uma rotina de build/teste, não uma infraestrutura de pré-treinamento em escala.
+Em **Settings → Secrets and variables → Actions → Variables**, configure:
 
-**Estado: meta definida; pré-requisitos de dados e infraestrutura ainda não atendidos.** Nenhum treinamento de 1 bilhão de tokens foi iniciado ou concluído por este documento.
+| Variável | Conteúdo |
+|---|---|
+| `NEXUS_CORPUS_PATH` | Caminho absoluto para corpus TXT UTF-8 licenciado, no runner |
+| `NEXUS_TOKENIZER_PATH` | Caminho absoluto para o tokenizador BPE congelado |
+| `NEXUS_CORPUS_SOURCE` | Origem documentada do corpus |
+| `NEXUS_CORPUS_LICENSE` | Licença ou autorização de uso |
+| `NEXUS_STATE_DIR` | (Opcional) pasta persistente para checkpoints |
+
+O runner precisa permanecer ligado e conectado ao GitHub. O diretório de estado padrão é `$HOME/nexus-state/GOD-1.0`, fora da pasta temporária do checkout. O disco desse runner deve ter espaço e backup adequados.
+
+## Limites e estado real
+
+**A automação foi preparada no repositório, mas o treinamento contínuo ainda não começou.** Não há runner GPU, corpus de produção ou tokenizador de produção configurados por este commit. O workflow falhará de forma explícita até que esses pré-requisitos existam.
+
+O workflow Android CI não é a máquina de pré-treinamento. O celular pode executar inferência local otimizada, mas não é uma infraestrutura realista para treinar essa escala.
+
+## Portões de qualidade
+
+Antes de iniciar a meta:
+1. validar a licença e autorização do corpus;
+2. deduplicar e filtrar idioma/qualidade;
+3. separar treino, validação e teste sem vazamento;
+4. congelar o tokenizador;
+5. monitorar perda, gradientes, uso de GPU, armazenamento e checkpoints;
+6. avaliar qualidade em português e exportação/execução Android antes de publicar.
