@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
+
+from training.model.train import sha256_file
 
 import torch
 
@@ -57,6 +60,24 @@ def export_onnx(
 
     graph = onnx.load(str(output))
     onnx.checker.check_model(graph)
+
+    model, tokenizer = load_model(checkpoint_path, tokenizer_path, torch.device("cpu"))
+    manifest = {
+        "format": "god-onnx-model",
+        "version": 1,
+        "input_name": "input_ids",
+        "output_name": "logits",
+        "vocab_size": tokenizer.vocab_size,
+        "max_seq_len": model.config.max_seq_len,
+        "tokenizer_sha256": sha256_file(Path(tokenizer_path)),
+        "onnx_sha256": sha256_file(output),
+        "model_config": model.config.to_dict(),
+    }
+    manifest_path = output.with_suffix(output.suffix + ".json")
+    manifest_path.write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\\n",
+        encoding="utf-8",
+    )
     return output
 
 
