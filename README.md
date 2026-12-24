@@ -2,43 +2,59 @@
 
 **Projeto de IA própria, com inferência local como objetivo final.**
 
-> Estado atual: Fase 2 em andamento. A estrutura Android da Fase 1 está pronta. O tokenizador byte-level BPE já tem implementação Python e Kotlin, com testes automatizados. Ainda não existe um vocabulário de produção escolhido, Transformer, pesos treinados ou geração neural.
+> Estado atual: Fase 3 em andamento. A estrutura Android e o tokenizador byte-level BPE estão implementados. O Transformer decoder-only e o pipeline inicial de treinamento foram adicionados. Ainda não existe um checkpoint treinado em corpus de produção nem inferência neural integrada ao Android.
 
 ## O que existe
 
 - Aplicativo Android em Kotlin + Jetpack Compose, com navegação Conversa, Modelo e Ajustes.
-- Implementação byte-level BPE em Python para treinamento/exportação JSON.
-- Implementação Kotlin de encode/decode com a mesma convenção de IDs.
-- Testes Python e Android para round-trip, português, acentos, emojis, tokens especiais e regras de merge.
-- GitHub Actions para testar o tokenizador Python, executar testes Android e compilar o APK Debug.
-- Documentação de arquitetura, tokenizador, roadmap e compilação.
+- Tokenizador byte-level BPE em Python e Kotlin, com vocabulário JSON compartilhado.
+- Transformer decoder-only em PyTorch: embeddings, atenção causal multi-head, blocos residuais Pre-LN, FFN GELU e projeção de vocabulário.
+- Pipeline inicial de treinamento com corpus local, divisão treino/validação, AdamW, clipping de gradiente e checkpoint com hashes.
+- Testes automatizados para tokenizador, arquitetura, causalidade, perda, gradientes, geração e amostragem de dados.
+- GitHub Actions para testes Python, testes Android e compilação do APK Debug.
 - Aplicativo sem permissão INTERNET nesta fase.
 
 ## O que ainda não existe
 
-- Vocabulário/tokenizador de produção treinado em corpus licenciado e incorporado ao APK.
-- Modelo de linguagem, Transformer e pesos treinados.
-- Runtime de inferência e geração autoregressiva.
+- Corpus de produção selecionado, auditado e licenciado.
+- Pesos treinados e avaliados em corpus adequado.
+- Runtime de inferência otimizado e integrado ao Android.
+- Geração neural disponível na interface do aplicativo.
 
-A conversa permanece bloqueada enquanto os componentes reais de modelo e inferência não estiverem prontos. Isso evita confundir a interface com uma IA funcional.
+A interface Android não deve fingir que gera respostas enquanto os pesos e o runtime não estiverem integrados.
 
-## Rodar os testes do tokenizador
+## Testes Python
 
-Requer Python 3.12 ou superior, sem instalar bibliotecas externas:
+Instale as dependências de treinamento:
 
 ~~~bash
+python -m pip install -r training/requirements.txt
 python -m unittest discover -s training/tests -v
 ~~~
 
-Treinar um vocabulário de demonstração:
+## Preparar tokenizador
+
+O corpus usado para treinar o vocabulário BPE deve ser escolhido com licença compatível. Exemplo de comando, usando um corpus local autorizado:
 
 ~~~bash
-python -m training.tokenizer.train --input training/examples/demo_corpus.txt --output build/god-tokenizer-demo.json --vocab-size 320
+python -m training.tokenizer.train --input caminho/corpus.txt --output build/tokenizer.json --vocab-size 8000
 ~~~
 
-O corpus de demonstração é sintético e serve somente para verificar o pipeline. Ele não treina o modelo de linguagem e não deve ser tratado como vocabulário de produção.
+O corpus sintético em `training/examples/demo_corpus.txt` serve apenas para testar o pipeline, não para treinar um modelo conversacional.
 
-Consulte docs/TOKENIZER.md para a convenção de IDs, formato JSON, treinamento e limitações.
+## Treinar o Transformer
+
+Com tokenizador e corpus preparados:
+
+~~~bash
+python -m training.model.train \
+  --corpus caminho/corpus.txt \
+  --tokenizer build/tokenizer.json \
+  --output build/god-checkpoint.pt \
+  --steps 1000
+~~~
+
+O script registra perdas de treino/validação e salva o melhor checkpoint. Os padrões de arquitetura são modestos para desenvolvimento; treinamento de qualidade exige dados adequados, avaliação e recursos computacionais suficientes. O checkpoint ainda não é um formato Android.
 
 ## Requisitos Android
 
@@ -55,15 +71,17 @@ Compile o app com:
 ./gradlew testDebugUnitTest assembleDebug
 ~~~
 
-O APK Debug será gerado em app/build/outputs/apk/debug/app-debug.apk.
+O APK Debug será gerado em `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Organização
 
-- app/: aplicativo Android, interface e implementação Kotlin do tokenizador.
-- training/: implementação Python, treinamento BPE e testes.
-- docs/: arquitetura, tokenizador, roadmap e compilação.
-- .github/workflows/android-ci.yml: testes e compilação automatizada.
+- `app/`: aplicativo Android e tokenizador Kotlin.
+- `training/tokenizer/`: BPE Python e exportação JSON.
+- `training/model/`: arquitetura, preparação de dados e treinamento PyTorch.
+- `training/tests/`: testes automatizados.
+- `docs/`: arquitetura e decisões técnicas.
+- `.github/workflows/android-ci.yml`: testes e compilação automatizada.
 
-## Validação
+## Estado real
 
-A Fase 1 teve os testes unitários e assembleDebug aprovados no GitHub Actions. O upload do APK naquele run não foi concluído porque a cota de armazenamento de artefatos do GitHub Actions estava esgotada. A Fase 2 adiciona testes Python e Kotlin ao mesmo workflow; o estado desta nova execução deve ser conferido em Actions.
+A arquitetura foi validada com testes técnicos, mas os pesos começam aleatórios. Nenhuma alegação de capacidade conversacional deve ser feita até concluir treinamento real, avaliação independente e integração de inferência no Android.
