@@ -56,7 +56,8 @@ def main() -> None:
     parser.add_argument("--corpus-license", required=True, help="Licença ou base de autorização do corpus.")
     parser.add_argument("--tokenizer", required=True, type=Path, help="JSON BPE produzido pelo GOD.")
     parser.add_argument("--output", required=True, type=Path, help="Arquivo .pt do checkpoint.")
-    parser.add_argument("--steps", type=int, default=1000)
+    parser.add_argument("--steps", type=int, default=1000, help="Número de passos quando --target-tokens não for informado.")
+    parser.add_argument("--target-tokens", type=int, default=0, help="Orçamento de tokens processados; 0 usa --steps.")
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--block-size", type=int, default=128)
     parser.add_argument("--learning-rate", type=float, default=3e-4)
@@ -77,6 +78,8 @@ def main() -> None:
             parser.error(f"--{name.replace('_', '-')} precisa ser positivo.")
     if not args.corpus_source.strip() or not args.corpus_license.strip():
         parser.error("--corpus-source e --corpus-license não podem ficar vazios.")
+    if args.target_tokens < 0:
+        parser.error("--target-tokens não pode ser negativo.")
     if args.learning_rate <= 0:
         parser.error("--learning-rate precisa ser positivo.")
     if not 0.0 < args.validation_fraction < 0.5:
@@ -126,15 +129,19 @@ def main() -> None:
     eval_rng = random.Random(args.seed + 2)
 
     best_validation_loss = float("inf")
+    tokens_per_step = args.batch_size * block_size
+    total_steps = ((args.target_tokens + tokens_per_step - 1) // tokens_per_step) if args.target_tokens else args.steps
     args.output.parent.mkdir(parents=True, exist_ok=True)
     print(f"Dispositivo: {device}")
+    print(f"Orçamento: {args.target_tokens:,} tokens, aproximadamente {total_steps:,} passos." if args.target_tokens else f"Orçamento: {total_steps:,} passos, {tokens_per_step:,} tokens por passo.")
     print(f"Documentos: treino={len(training_documents)}, validação={len(validation_documents)}")
     print(f"Tokens no vocabulário: {tokenizer.vocab_size}")
     print(f"Origem do corpus: {args.corpus_source}")
     print(f"Licença/autorização declarada: {args.corpus_license}")
     print(f"Parâmetros treináveis: {sum(p.numel() for p in model.parameters() if p.requires_grad):,}")
 
-    for step in range(1, args.steps + 1):
+    tokens_seen = 0
+    for step in range(1, total_steps + 1):
         model.train()
         inputs, targets = sample_batch(
             training_sequences, args.batch_size, block_size,
@@ -146,8 +153,9 @@ def main() -> None:
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
         optimizer.step()
+        tokens_seen += tokens_per_step
 
-        if step == 1 or step % args.eval_interval == 0 or step == args.steps:
+        if step == 1 or step % args.eval_interval == 0 or step == total_steps:
             train_loss = evaluate(
                 model, training_sequences, batch_size=args.batch_size,
                 block_size=block_size, batches=args.eval_batches,
@@ -159,7 +167,7 @@ def main() -> None:
                 rng=eval_rng, device=device
             )
             print(
-                f"step {step}/{args.steps} | "
+                f"step {step}/{total_steps} | tokens {tokens_seen:,} | "
                 f"train loss {train_loss:.4f} | validation loss {validation_loss:.4f}"
             )
             if validation_loss < best_validation_loss:
@@ -174,6 +182,9 @@ def main() -> None:
                     "model_state_dict": model.state_dict(),
                     "optimizer_state_dict": optimizer.state_dict(),
                     "step": step,
+                    "tokens_seen": tokens_seen,
+                    "tokens_per_step": tokens_per_step,
+                    "target_tokens": args.target_tokens,
                     "best_validation_loss": best_validation_loss,
                     "tokenizer_sha256": sha256_file(args.tokenizer),
                     "corpus_sha256": sha256_file(args.corpus),
@@ -184,7 +195,8 @@ def main() -> None:
                 torch.save(checkpoint, args.output)
                 print(f"Melhor checkpoint salvo: {args.output}")
 
-    print("Treinamento encerrado. Avalie a qualidade antes de considerar o modelo pronto.")
+    print(f"Treinamento encerrado: {tokens_seen:,} tokens processados em {total_steps:,} passos.")
+    print("Avalie a qualidade antes de considerar o modelo pronto.")
     print("O checkpoint contém pesos treinados neste corpus; não é garantia de qualidade conversacional.")
 
 
