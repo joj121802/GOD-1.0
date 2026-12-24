@@ -25,6 +25,8 @@ if [ ! -s "$TOKENIZER" ]; then
   echo "ERRO: tokenizador não encontrado ou vazio: $TOKENIZER"
   exit 2
 fi
+: "${NEXUS_CORPUS_SOURCE:?Defina NEXUS_CORPUS_SOURCE com a origem do corpus}"
+: "${NEXUS_CORPUS_LICENSE:?Defina NEXUS_CORPUS_LICENSE com a licença/autorização verificada}"
 
 mkdir -p "$(dirname "$CHECKPOINT")"
 RESUME_ARGS=()
