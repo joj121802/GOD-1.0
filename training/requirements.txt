@@ -1,2 +1,3 @@
 # CPU training and model unit tests. Android runtime will not depend on PyTorch.
 torch>=2.5,<3
+onnx>=1.16,<2
