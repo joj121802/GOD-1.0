@@ -88,10 +88,13 @@ The Android module uses
 `com.microsoft.onnxruntime:onnxruntime-android:1.32.0`. The Kotlin runtime
 loads local model, manifest and tokenizer files, checks their hashes and
 vocabulary compatibility, and generates tokens without a network connection.
+The Android session enables XNNPACK when available and keeps the CPU execution
+provider as a fallback.
 
-The runtime code is implemented, but no trained ONNX model or production
-tokenizer is currently included in the app. Generation remains disabled until
-those files exist and have been validated on a real device.
+The app includes a three-file import flow. It copies the ONNX model, manifest
+and tokenizer into app-private storage, validates the bundle before replacing
+an existing installation, and then enables the local chat screen. No trained
+ONNX model or production tokenizer is currently included in the repository.
 
 ## Development tests
 
