@@ -66,7 +66,7 @@ fun GODApp() {
                         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text("PESOS AINDA NÃO TREINADOS", style = MaterialTheme.typography.labelLarge)
                             Text("Arquitetura Transformer implementada", style = MaterialTheme.typography.titleLarge)
-                            Text("O código do tokenizador BPE e a arquitetura neural já existem. Ainda faltam um vocabulário de produção, treinamento real dos pesos e o motor de inferência no Android.")
+                            Text("O tokenizador BPE, a arquitetura Transformer e a integração do runtime ONNX no Android já existem. Ainda faltam um vocabulário de produção, pesos realmente treinados e o arquivo ONNX correspondente.")
                             OutlinedTextField(
                                 value = "",
                                 onValueChange = {},
@@ -94,7 +94,8 @@ fun GODApp() {
                         "Vocabulário de produção" to readiness.productionTokenizerAvailable,
                         "Arquitetura Transformer" to readiness.architectureAvailable,
                         "Pesos treinados" to readiness.weightsAvailable,
-                        "Motor de inferência Android" to readiness.runtimeAvailable
+                        "Runtime ONNX Android" to readiness.runtimeImplementationAvailable,
+                        "Modelo ONNX treinado instalado" to readiness.onnxModelAvailable
                     )
                     components.forEach { (name, available) ->
                         Card(Modifier.fillMaxWidth()) {
@@ -112,7 +113,7 @@ fun GODApp() {
                 }
                 else -> {
                     Text("Ajustes", style = MaterialTheme.typography.titleLarge)
-                    Text("Temperatura e limite de tokens serão habilitados quando a inferência real estiver integrada.")
+                    Text("Temperatura e limite de tokens serão habilitados quando um modelo ONNX treinado e validado for instalado.")
                     HorizontalDivider()
                     Text("Privacidade", style = MaterialTheme.typography.titleMedium)
                     Text("Esta versão não declara permissão de internet. O uso de rede será opcional em uma fase futura.")
