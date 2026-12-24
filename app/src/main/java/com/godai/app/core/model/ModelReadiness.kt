@@ -1,11 +1,14 @@
 package com.godai.app.core.model
 
 /**
- * Readiness flags for real model components. All values start false because
- * Phase 1 does not ship a tokenizer, trained weights, or inference runtime.
+ * Readiness flags for real model components.
+ *
+ * The byte-level BPE implementation exists in Python and Kotlin, but production
+ * vocabulary loading is not integrated into the app yet. Neural weights and the
+ * inference runtime are also still pending.
  */
 data class ModelReadiness(
-    val tokenizerAvailable: Boolean = false,
+    val tokenizerAvailable: Boolean = true,
     val weightsAvailable: Boolean = false,
     val runtimeAvailable: Boolean = false
 ) {
