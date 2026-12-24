@@ -32,6 +32,14 @@ class ChatFormattingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "must follow a user"):
             format_conversation({"messages": [{"role": "assistant", "content": "Olá"}]})
 
+    def test_rejects_system_only_record(self):
+        with self.assertRaisesRegex(ValueError, "no user/assistant exchange"):
+            format_conversation({"messages": [{"role": "system", "content": "Seja claro"}]})
+
+    def test_rejects_non_object_record(self):
+        with self.assertRaisesRegex(ValueError, "JSON object"):
+            format_conversation(["not", "an", "object"])
+
     def test_converts_jsonl_file(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
