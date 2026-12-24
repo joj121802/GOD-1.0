@@ -1,7 +1,7 @@
 # GOD 1.0 Transformer
 
-The first model implementation is a decoder-only, autoregressive Transformer
-implemented with PyTorch modules in `training/model/`.
+The model is a decoder-only, autoregressive Transformer implemented with
+PyTorch modules in `training/model/`.
 
 ## Architecture
 
@@ -18,24 +18,45 @@ The attention mask blocks all future positions. The model returns logits with
 shape `[batch, sequence, vocabulary]` and an optional loss when targets are
 provided.
 
-## Development tests
+## Training pipeline
 
-Install the training dependency and run:
+`training/model/data.py` reads UTF-8 documents separated by blank lines,
+encodes each with the GOD BPE tokenizer, and samples independent next-token
+windows. `training/model/train.py` provides a local training CLI with an
+explicit train/validation split, AdamW, gradient clipping, periodic evaluation,
+and best-validation checkpoint saving.
+
+Example:
 
 ```bash
 python -m pip install -r training/requirements.txt
-python -m unittest training.tests.test_transformer -v
+python -m training.tokenizer.train --input corpus.txt --output tokenizer.json --vocab-size 8000
+python -m training.model.train --corpus corpus.txt --tokenizer tokenizer.json --output god-checkpoint.pt
 ```
 
-The default test configuration is intentionally small. It verifies tensor
-shapes, causal isolation, finite loss and gradients, and token generation.
-Passing these tests validates the implementation mechanics only. It does not
-mean GOD has learned language or has trained weights.
+Use only a corpus you are authorized to use and whose license permits this
+training use. The included demo corpus is synthetic and is not a useful
+conversational training dataset.
+
+## Development tests
+
+```bash
+python -m unittest discover -s training/tests -v
+```
+
+Tests cover tensor shapes, causal isolation, finite loss and gradients,
+generation, data encoding, and next-token batch sampling.
+
+## Checkpoint contents
+
+The checkpoint stores a format/version marker, model config, model and
+optimizer state, training step, best validation loss, SHA-256 hashes of the
+tokenizer and corpus, and the training seed. It is a PyTorch checkpoint for
+the training environment, not yet an Android runtime format.
 
 ## Current limitation
 
 No production corpus has been selected, no training run has been completed,
 and no trained checkpoint is included. The model starts with randomly
-initialized weights. Do not use it as a conversational assistant until a
-properly licensed corpus has been prepared, training has completed, and
-quality has been evaluated.
+initialized weights. Passing unit tests validates implementation mechanics,
+not language ability or conversational quality.
