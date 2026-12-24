@@ -74,6 +74,9 @@ class InferenceLoadingTests(unittest.TestCase):
                 {
                     "format": "god-transformer",
                     "format_version": 1,
+                    "model_id": MODEL_ID,
+                    "model_name": MODEL_NAME,
+                    "model_version": MODEL_VERSION,
                     "model_config": config.to_dict(),
                     "model_state_dict": model.state_dict(),
                     "tokenizer_sha256": "0" * 64,
