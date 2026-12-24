@@ -38,7 +38,7 @@ class OnnxRuntimeModel private constructor(
         val shape = longArrayOf(1L, tokenIds.size.toLong())
         OnnxTensor.createTensor(environment, LongBuffer.wrap(tokenIds), shape).use { input ->
             session.run(mapOf(inputName to input)).use { result ->
-                val output = result.get(0) as? OnnxTensor
+                val output = result.get(outputName).orElseThrow { IllegalStateException("Missing logits output.") } as? OnnxTensor
                     ?: throw IllegalStateException("The ONNX model did not return a tensor.")
                 @Suppress("UNCHECKED_CAST")
                 val values = output.value as? Array<Array<FloatArray>>
@@ -71,12 +71,14 @@ class OnnxRuntimeModel private constructor(
         if (generated.isEmpty()) generated.add(ByteBpeTokenizer.BOS_ID)
         val random = Random(seed)
 
-        for (step in 0 until maxNewTokens) {
+        var step = 0
+        while (step < maxNewTokens) {
             val context = generated.takeLast(maxSequenceLength).map(Int::toLong).toLongArray()
             val logits = nextTokenLogits(context)
             val next = sampleToken(logits, temperature, topK, random)
             generated.add(next)
             if (next == ByteBpeTokenizer.EOS_ID) break
+            step += 1
         }
         return tokenizer.decode(generated)
     }
@@ -90,7 +92,7 @@ class OnnxRuntimeModel private constructor(
         val candidates = logits.indices
             .sortedByDescending { logits[it] }
             .take(topK.coerceAtMost(logits.size))
-        val scaled = candidates.map { logits[it] / temperature }
+        val scaled = candidates.map { logits[it].toDouble() / temperature.toDouble() }
         val maximum = scaled.maxOrNull() ?: error("No output candidates.")
         val weights = scaled.map { exp((it - maximum).toDouble()) }
         val total = weights.sum()
