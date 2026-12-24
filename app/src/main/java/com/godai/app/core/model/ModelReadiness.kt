@@ -6,11 +6,12 @@ data class ModelReadiness(
     val productionTokenizerAvailable: Boolean = false,
     val architectureAvailable: Boolean = true,
     val weightsAvailable: Boolean = false,
-    val runtimeAvailable: Boolean = false
+    val runtimeImplementationAvailable: Boolean = true,
+    val onnxModelAvailable: Boolean = false
 ) {
     val canGenerate: Boolean
         get() = productionTokenizerAvailable && architectureAvailable &&
-            weightsAvailable && runtimeAvailable
+            weightsAvailable && runtimeImplementationAvailable && onnxModelAvailable
 
     val missingComponents: List<String>
         get() = buildList {
@@ -18,6 +19,7 @@ data class ModelReadiness(
             if (!productionTokenizerAvailable) add("vocabulário de produção")
             if (!architectureAvailable) add("arquitetura do modelo")
             if (!weightsAvailable) add("pesos treinados")
-            if (!runtimeAvailable) add("motor de inferência")
+            if (!runtimeImplementationAvailable) add("runtime de inferência Android")
+            if (!onnxModelAvailable) add("modelo ONNX exportado e instalado")
         }
 }
