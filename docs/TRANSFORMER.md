@@ -43,7 +43,7 @@ conversational training dataset.
 
 Use a separate corpus that was not used for training or validation:
 
-\`\`\`bash
+```bash
 python -m training.model.evaluate \\
   --checkpoint god-checkpoint.pt \\
   --tokenizer tokenizer.json \\
@@ -51,7 +51,7 @@ python -m training.model.evaluate \\
   --corpus-source "source name" \\
   --corpus-license "verified license" \\
   --output evaluation.json
-\`\`\`
+```
 
 The report includes token-weighted cross-entropy, perplexity, corpus provenance
 and SHA-256 hashes. Perplexity is a language-model metric, not proof of
