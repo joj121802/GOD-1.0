@@ -1,0 +1,65 @@
+name: Fine-tune Qwen Portuguese adapter
+
+on:
+  workflow_dispatch:
+    inputs:
+      dataset_run_id:
+        description: "Run ID that contains the GOD-Qwen-Portuguese-SFT-Data artifact"
+        required: true
+        type: string
+      max_steps:
+        description: "Training steps (200 is an initial experiment, not a final model)"
+        required: false
+        default: "200"
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  lora:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download prepared dataset artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: GOD-Qwen-Portuguese-SFT-Data
+          path: artifacts/qwen-sft
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.dataset_run_id }}
+
+      - name: Install CPU training dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install "transformers>=4.48,<5" "peft>=0.14,<1" "accelerate>=1.2,<2" safetensors datasets
+
+      - name: Run Qwen LoRA fine-tuning
+        run: |
+          python training/qwen/train_lora.py \
+            --train artifacts/qwen-sft/train.jsonl \
+            --validation artifacts/qwen-sft/validation.jsonl \
+            --output-dir artifacts/qwen-lora \
+            --max-steps "${{ inputs.max_steps }}" \
+            --max-length 1024 \
+            --batch-size 1 \
+            --gradient-accumulation 8
+
+      - name: Upload LoRA adapter and evaluation
+        uses: actions/upload-artifact@v4
+        with:
+          name: GOD-Qwen-Portuguese-LoRA-Adapter
+          path: artifacts/qwen-lora/
+          if-no-files-found: error
+          retention-days: 14
