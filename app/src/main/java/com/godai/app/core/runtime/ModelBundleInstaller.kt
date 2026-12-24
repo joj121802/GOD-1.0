@@ -4,10 +4,11 @@ import android.content.Context
 import android.net.Uri
 import java.io.File
 import java.io.FileOutputStream
+import java.io.InputStream
 
 /**
- * Installs a user-selected model bundle into app-private storage.
- * The temporary bundle is fully validated before replacing an existing one.
+ * Installs a model bundle into app-private storage.
+ * Bundled and user-selected models are fully validated before replacing an existing bundle.
  */
 class ModelBundleInstaller(private val context: Context) {
     data class BundleFiles(
@@ -22,7 +23,20 @@ class ModelBundleInstaller(private val context: Context) {
         modelUri: Uri,
         manifestUri: Uri,
         tokenizerUri: Uri
-    ): BundleFiles {
+    ): BundleFiles = stageAndActivate { staged ->
+        copyUri(modelUri, staged.model, maxBytes = 512L * 1024 * 1024)
+        copyUri(manifestUri, staged.manifest, maxBytes = 2L * 1024 * 1024)
+        copyUri(tokenizerUri, staged.tokenizer, maxBytes = 64L * 1024 * 1024)
+    }
+
+    /** Installs the Nexus files packaged inside the APK. */
+    fun installBundledAssets(): BundleFiles = stageAndActivate { staged ->
+        copyAsset("nexus-1.0.onnx", staged.model, maxBytes = 512L * 1024 * 1024)
+        copyAsset("nexus-1.0.onnx.json", staged.manifest, maxBytes = 2L * 1024 * 1024)
+        copyAsset("tokenizer.json", staged.tokenizer, maxBytes = 64L * 1024 * 1024)
+    }
+
+    private fun stageAndActivate(copyFiles: (BundleFiles) -> Unit): BundleFiles {
         val staging = File(context.filesDir, "god-model-staging")
         val backup = File(context.filesDir, "god-model-backup")
         staging.deleteRecursively()
@@ -34,10 +48,7 @@ class ModelBundleInstaller(private val context: Context) {
                 manifest = File(staging, "model.onnx.json"),
                 tokenizer = File(staging, "tokenizer.json")
             )
-            copyUri(modelUri, staged.model, maxBytes = 512L * 1024 * 1024)
-            copyUri(manifestUri, staged.manifest, maxBytes = 2L * 1024 * 1024)
-            copyUri(tokenizerUri, staged.tokenizer, maxBytes = 64L * 1024 * 1024)
-
+            copyFiles(staged)
             OnnxRuntimeModel.load(staged.model, staged.manifest, staged.tokenizer).use { }
 
             backup.deleteRecursively()
@@ -80,19 +91,25 @@ class ModelBundleInstaller(private val context: Context) {
     private fun copyUri(uri: Uri, destination: File, maxBytes: Long) {
         val input = context.contentResolver.openInputStream(uri)
             ?: error("Could not read selected model file.")
-        input.use { source ->
-            FileOutputStream(destination).use { target ->
-                val buffer = ByteArray(64 * 1024)
-                var total = 0L
-                while (true) {
-                    val count = source.read(buffer)
-                    if (count < 0) break
-                    total += count
-                    require(total <= maxBytes) { "Selected file exceeds the allowed size limit." }
-                    target.write(buffer, 0, count)
-                }
-                target.fd.sync()
+        input.use { copyStream(it, destination, maxBytes) }
+    }
+
+    private fun copyAsset(name: String, destination: File, maxBytes: Long) {
+        context.assets.open(name).use { copyStream(it, destination, maxBytes) }
+    }
+
+    private fun copyStream(input: InputStream, destination: File, maxBytes: Long) {
+        FileOutputStream(destination).use { target ->
+            val buffer = ByteArray(64 * 1024)
+            var total = 0L
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                total += count
+                require(total <= maxBytes) { "Selected file exceeds the allowed size limit." }
+                target.write(buffer, 0, count)
             }
+            target.fd.sync()
         }
     }
 
