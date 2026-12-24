@@ -10,6 +10,16 @@ import torch
 from training.model.inference import load_model
 
 
+class _LogitsOnly(torch.nn.Module):
+    def __init__(self, model: torch.nn.Module) -> None:
+        super().__init__()
+        self.model = model
+
+    def forward(self, input_ids: torch.Tensor) -> torch.Tensor:
+        logits, _ = self.model(input_ids)
+        return logits
+
+
 def export_onnx(
     checkpoint_path: str | Path,
     tokenizer_path: str | Path,
@@ -26,8 +36,9 @@ def export_onnx(
     sample_length = min(4, model.config.max_seq_len)
     sample_ids = torch.ones((1, sample_length), dtype=torch.long)
 
+    export_model = _LogitsOnly(model).eval()
     torch.onnx.export(
-        model,
+        export_model,
         (sample_ids,),
         str(output),
         input_names=["input_ids"],
