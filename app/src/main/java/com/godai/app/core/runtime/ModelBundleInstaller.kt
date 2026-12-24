@@ -34,9 +34,9 @@ class ModelBundleInstaller(private val context: Context) {
                 manifest = File(staging, "model.onnx.json"),
                 tokenizer = File(staging, "tokenizer.json")
             )
-            copyUri(modelUri, staged.model)
-            copyUri(manifestUri, staged.manifest)
-            copyUri(tokenizerUri, staged.tokenizer)
+            copyUri(modelUri, staged.model, maxBytes = 512L * 1024 * 1024)
+            copyUri(manifestUri, staged.manifest, maxBytes = 2L * 1024 * 1024)
+            copyUri(tokenizerUri, staged.tokenizer, maxBytes = 64L * 1024 * 1024)
 
             OnnxRuntimeModel.load(staged.model, staged.manifest, staged.tokenizer).use { }
 
@@ -77,14 +77,32 @@ class ModelBundleInstaller(private val context: Context) {
         tokenizer = File(installedDirectory, "tokenizer.json")
     )
 
-    private fun copyUri(uri: Uri, destination: File) {
+    private fun copyUri(uri: Uri, destination: File, maxBytes: Long) {
         val input = context.contentResolver.openInputStream(uri)
             ?: error("Could not read selected model file.")
         input.use { source ->
             FileOutputStream(destination).use { target ->
-                source.copyTo(target)
+                val buffer = ByteArray(64 * 1024)
+                var total = 0L
+                while (true) {
+                    val count = source.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    require(total <= maxBytes) { "Selected file exceeds the allowed size limit." }
+                    target.write(buffer, 0, count)
+                }
                 target.fd.sync()
             }
+        }
+    }
+
+    fun validateInstalledModel(): Boolean {
+        if (!hasInstalledModel()) return false
+        return try {
+            openInstalledModel().use { }
+            true
+        } catch (_: Exception) {
+            false
         }
     }
 }
