@@ -32,7 +32,7 @@ def export_onnx(
 ) -> Path:
     if opset < 18:
         raise ValueError("GOD ONNX export requires opset 18 or newer")
-    model, _ = load_model(checkpoint_path, tokenizer_path, torch.device("cpu"))
+    model, tokenizer = load_model(checkpoint_path, tokenizer_path, torch.device("cpu"))
     model.eval()
     output = Path(output_path)
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -61,7 +61,6 @@ def export_onnx(
     graph = onnx.load(str(output))
     onnx.checker.check_model(graph)
 
-    model, tokenizer = load_model(checkpoint_path, tokenizer_path, torch.device("cpu"))
     manifest = {
         "format": "god-onnx-model",
         "version": 1,
@@ -75,7 +74,7 @@ def export_onnx(
     }
     manifest_path = output.with_suffix(output.suffix + ".json")
     manifest_path.write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\\n",
+        json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
     )
     return output
