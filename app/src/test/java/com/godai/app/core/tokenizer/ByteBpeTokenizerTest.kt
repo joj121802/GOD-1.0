@@ -40,6 +40,30 @@ class ByteBpeTokenizerTest {
     }
 
     @Test
+    fun loadsPythonTokenizerJsonSchema() {
+        val json = tokenizerVocabularyJson()
+        val loaded = ByteBpeTokenizer.fromJson(json)
+        assertEquals(261, loaded.vocabSize)
+        assertEquals(listOf(260), loaded.encode("th"))
+        assertEquals("Olá 😀", loaded.decode(loaded.encode("Olá 😀")))
+    }
+
+    @Test
+    fun rejectsUnsupportedJsonVersion() {
+        val json = tokenizerVocabularyJson().replace("\"version\":1", "\"version\":2")
+        assertThrows(IllegalArgumentException::class.java) {
+            ByteBpeTokenizer.fromJson(json)
+        }
+    }
+
+    private fun tokenizerVocabularyJson(): String {
+        val vocab = mutableListOf("\"<|pad|>\"", "\"<|bos|>\"", "\"<|eos|>\"", "\"<|unk|>\"")
+        vocab += (0..255).map { "\"" + it.toString(16).padStart(2, '0') + "\"" }
+        vocab += "\"7468\""
+        return """{"format":"god-byte-bpe","version":1,"special_tokens":{"<|pad|>":0,"<|bos|>":1,"<|eos|>":2,"<|unk|>":3},"vocab":[${vocab.joinToString(",")}],"merges":[[120,108,260]]}"""
+    }
+
+    @Test
     fun invalidMergeIsRejected() {
         val vocabulary = mutableListOf("<|pad|>", "<|bos|>", "<|eos|>", "<|unk|>")
         vocabulary += (0..255).map { it.toString(16).padStart(2, '0') }
