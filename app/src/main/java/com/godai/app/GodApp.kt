@@ -1,5 +1,8 @@
 package com.godai.app
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,18 +30,113 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.godai.app.core.model.ModelReadiness
+import com.godai.app.core.runtime.ModelBundleInstaller
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun GODApp() {
+    val context = LocalContext.current
+    val installer = remember(context) { ModelBundleInstaller(context) }
+    val scope = rememberCoroutineScope()
+
     var page by remember { mutableIntStateOf(0) }
-    val readiness = remember { ModelReadiness() }
+    var readiness by remember { mutableStateOf(ModelReadiness()) }
+    var modelUri by remember { mutableStateOf<Uri?>(null) }
+    var manifestUri by remember { mutableStateOf<Uri?>(null) }
+    var tokenizerUri by remember { mutableStateOf<Uri?>(null) }
+    var installStatus by remember { mutableStateOf("Selecione os três arquivos do pacote GOD.") }
+    var isInstalling by remember { mutableStateOf(false) }
+    var isGenerating by remember { mutableStateOf(false) }
+    var prompt by remember { mutableStateOf("") }
+    var messages by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
+
+    val modelPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+        modelUri = it
+    }
+    val manifestPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+        manifestUri = it
+    }
+    val tokenizerPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+        tokenizerUri = it
+    }
+
+    LaunchedEffect(installer) {
+        val validBundle = withContext(Dispatchers.IO) { installer.validateInstalledModel() }
+        if (validBundle) {
+            readiness = readiness.copy(
+                productionTokenizerAvailable = true,
+                weightsAvailable = true,
+                onnxModelAvailable = true
+            )
+            installStatus = "Pacote GOD validado e pronto para uso offline."
+        }
+    }
+
+    fun installBundle() {
+        val model = modelUri ?: return
+        val manifest = manifestUri ?: return
+        val tokenizer = tokenizerUri ?: return
+        scope.launch {
+            isInstalling = true
+            installStatus = "Copiando e validando os arquivos localmente…"
+            try {
+                withContext(Dispatchers.IO) {
+                    installer.install(model, manifest, tokenizer)
+                }
+                readiness = readiness.copy(
+                    productionTokenizerAvailable = true,
+                    weightsAvailable = true,
+                    onnxModelAvailable = true
+                )
+                installStatus = "Modelo instalado e validado. A geração local está habilitada."
+            } catch (error: Exception) {
+                installStatus = "Falha na instalação: ${error.message ?: "erro desconhecido"}"
+            } finally {
+                isInstalling = false
+            }
+        }
+    }
+
+    fun sendMessage() {
+        val userText = prompt.trim()
+        if (userText.isEmpty() || !readiness.canGenerate || isGenerating) return
+        val history = messages + ("Você" to userText)
+        val modelPrompt = history.joinToString("\n") { (role, text) -> "$role: $text" } + "\nGOD:"
+        messages = history
+        prompt = ""
+        scope.launch {
+            isGenerating = true
+            try {
+                val response = withContext(Dispatchers.IO) {
+                    installer.openInstalledModel().use { model ->
+                        model.generate(modelPrompt, maxNewTokens = 96, temperature = 0.8f, topK = 40)
+                    }
+                }
+                val answer = response.removePrefix(modelPrompt).trim().ifEmpty {
+                    "O modelo encerrou a geração sem produzir texto."
+                }
+                messages = messages + ("GOD" to answer)
+            } catch (error: Exception) {
+                messages = messages + ("Sistema" to "Erro de inferência: ${error.message ?: "falha desconhecida"}")
+            } finally {
+                isGenerating = false
+            }
+        }
+    }
+
     val labels = listOf("Conversa", "Modelo", "Ajustes")
     val icons = listOf(Icons.Outlined.ChatBubbleOutline, Icons.Outlined.Memory, Icons.Outlined.Settings)
 
@@ -64,27 +162,46 @@ fun GODApp() {
                 0 -> {
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("PESOS AINDA NÃO TREINADOS", style = MaterialTheme.typography.labelLarge)
-                            Text("Arquitetura Transformer implementada", style = MaterialTheme.typography.titleLarge)
-                            Text("O tokenizador BPE, a arquitetura Transformer e a integração do runtime ONNX no Android já existem. Ainda faltam um vocabulário de produção, pesos realmente treinados e o arquivo ONNX correspondente.")
-                            OutlinedTextField(
-                                value = "",
-                                onValueChange = {},
-                                enabled = false,
-                                modifier = Modifier.fillMaxWidth(),
-                                placeholder = { Text("Geração indisponível até instalar o vocabulário e o modelo ONNX treinado…") }
+                            Text(
+                                if (readiness.canGenerate) "MODELO LOCAL PRONTO" else "MODELO AINDA NÃO INSTALADO",
+                                style = MaterialTheme.typography.labelLarge
                             )
-                            Button(onClick = { page = 1 }, modifier = Modifier.fillMaxWidth()) {
-                                Icon(Icons.Outlined.Memory, contentDescription = null)
-                                Spacer(Modifier.width(8.dp))
-                                Text("Ver estado do modelo")
+                            Text(
+                                if (readiness.canGenerate) "GOD está pronto para inferência offline" else "Arquitetura Transformer implementada",
+                                style = MaterialTheme.typography.titleLarge
+                            )
+                            Text(
+                                if (readiness.canGenerate) "As respostas são geradas localmente pelo modelo instalado. Nenhuma API externa é chamada."
+                                else "O tokenizador BPE, a arquitetura neural e o runtime ONNX já existem. Instale um pacote GOD treinado na aba Modelo para habilitar a conversa."
+                            )
+                        }
+                    }
+                    messages.forEach { (role, text) ->
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(role, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                                Text(text)
                             }
                         }
+                    }
+                    OutlinedTextField(
+                        value = prompt,
+                        onValueChange = { prompt = it },
+                        enabled = readiness.canGenerate && !isGenerating,
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("Escreva uma mensagem para GOD…") }
+                    )
+                    Button(
+                        onClick = { sendMessage() },
+                        enabled = readiness.canGenerate && prompt.isNotBlank() && !isGenerating,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(if (isGenerating) "Gerando…" else "Enviar")
                     }
                     Row {
                         Icon(Icons.Outlined.CloudOff, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Offline por padrão. Nenhuma API externa é utilizada.")
+                        Text("Inferência local. Sem conexão com serviços de IA externos.")
                     }
                 }
                 1 -> {
@@ -95,28 +212,47 @@ fun GODApp() {
                         "Arquitetura Transformer" to readiness.architectureAvailable,
                         "Pesos treinados" to readiness.weightsAvailable,
                         "Runtime ONNX Android" to readiness.runtimeImplementationAvailable,
-                        "Modelo ONNX treinado instalado" to readiness.onnxModelAvailable
+                        "Modelo ONNX instalado" to readiness.onnxModelAvailable
                     )
                     components.forEach { (name, available) ->
                         Card(Modifier.fillMaxWidth()) {
                             Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(name)
                                 Text(
-                                    if (available) "IMPLEMENTADO" else "PENDENTE",
+                                    if (available) "PRONTO" else "PENDENTE",
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
                         }
                     }
                     Text("Geração habilitada: ${if (readiness.canGenerate) "sim" else "não"}")
-                    Text("O Transformer foi testado tecnicamente, mas seus pesos ainda começam aleatórios.")
+                    HorizontalDivider()
+                    Text("Instalar pacote local", style = MaterialTheme.typography.titleMedium)
+                    Text("Selecione o arquivo ONNX, o manifesto JSON e o tokenizer JSON exportados pelo GOD. Os arquivos são copiados para o armazenamento privado do app e validados antes de substituir qualquer pacote anterior.")
+                    Button(onClick = { modelPicker.launch(arrayOf("application/octet-stream", "application/onnx", "*/*")) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (modelUri == null) "1. Selecionar modelo .onnx" else "1. Modelo selecionado")
+                    }
+                    Button(onClick = { manifestPicker.launch(arrayOf("application/json", "*/*")) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (manifestUri == null) "2. Selecionar manifesto .json" else "2. Manifesto selecionado")
+                    }
+                    Button(onClick = { tokenizerPicker.launch(arrayOf("application/json", "*/*")) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (tokenizerUri == null) "3. Selecionar tokenizer .json" else "3. Tokenizer selecionado")
+                    }
+                    Button(
+                        onClick = { installBundle() },
+                        enabled = modelUri != null && manifestUri != null && tokenizerUri != null && !isInstalling,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(if (isInstalling) "Validando pacote…" else "Instalar e validar pacote")
+                    }
+                    Text(installStatus, style = MaterialTheme.typography.bodyMedium)
                 }
                 else -> {
                     Text("Ajustes", style = MaterialTheme.typography.titleLarge)
-                    Text("Temperatura e limite de tokens serão habilitados quando um modelo ONNX treinado e validado for instalado.")
+                    Text("A geração utiliza o vocabulário, os pesos e o runtime instalados localmente.")
                     HorizontalDivider()
                     Text("Privacidade", style = MaterialTheme.typography.titleMedium)
-                    Text("Esta versão não declara permissão de internet. O uso de rede será opcional em uma fase futura.")
+                    Text("O aplicativo não declara permissão de internet. O modelo é executado no próprio aparelho.")
                     Spacer(Modifier.height(8.dp))
                     Text("GOD 1.0 • versão 1.0.0 • Fase 3")
                 }
