@@ -142,26 +142,39 @@ class OnnxRuntimeModel private constructor(
             require(vocabSize >= 260 && maxSequenceLength > 0) {
                 "Invalid model dimensions in manifest."
             }
+            val modelConfig = manifest.getAsJsonObject("model_config")
+                ?: throw IllegalArgumentException("Missing model_config in manifest.")
+            require(exactInt(modelConfig.get("vocab_size"), "model_config.vocab_size") == vocabSize) {
+                "Model config vocabulary size does not match manifest."
+            }
+            require(exactInt(modelConfig.get("max_seq_len"), "model_config.max_seq_len") == maxSequenceLength) {
+                "Model config context length does not match manifest."
+            }
 
+            val tokenizerHash = requiredString(manifest, "tokenizer_sha256")
+            val modelHash = requiredString(manifest, "onnx_sha256")
+            require(tokenizerHash.matches(Regex("[0-9a-f]{64}")) && modelHash.matches(Regex("[0-9a-f]{64}"))) {
+                "Manifest contains an invalid SHA-256 value."
+            }
             val tokenizer = ByteBpeTokenizer.fromJson(tokenizerFile.readText(Charsets.UTF_8))
             require(tokenizer.vocabSize == vocabSize) {
                 "Tokenizer vocabulary size does not match model manifest."
             }
-            require(sha256(tokenizerFile) == requiredString(manifest, "tokenizer_sha256")) {
+            require(sha256(tokenizerFile) == tokenizerHash) {
                 "Tokenizer SHA-256 does not match model manifest."
             }
-            require(sha256(modelFile) == requiredString(manifest, "onnx_sha256")) {
+            require(sha256(modelFile) == modelHash) {
                 "ONNX model SHA-256 does not match model manifest."
             }
 
             val environment = OrtEnvironment.getEnvironment()
             val session = environment.createSession(modelFile.absolutePath)
             try {
-                require(session.inputNames.contains(inputName)) {
-                    "ONNX model is missing its declared input."
+                require(session.inputNames == setOf(inputName)) {
+                    "ONNX model input names do not match the manifest."
                 }
-                require(session.outputNames.contains(outputName)) {
-                    "ONNX model is missing its declared output."
+                require(session.outputNames == setOf(outputName)) {
+                    "ONNX model output names do not match the manifest."
                 }
             } catch (error: Exception) {
                 session.close()
