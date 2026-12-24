@@ -49,3 +49,12 @@ python -m unittest discover -s training/tests -v
 - Treinar o tokenizador não treina o Transformer.
 
 Antes de congelar o vocabulário de produção, será necessário escolher um corpus com licença compatível, registrar sua origem/licença, treinar uma versão, revisar o tamanho e guardar o SHA-256 do artefato aprovado.
+
+
+## Android JSON loading
+
+Android exposes `ByteBpeTokenizer.fromJson(json)` for the same schema emitted
+by Python's `ByteBPETokenizer.save()`. The loader validates format/version,
+special-token IDs, vocabulary strings and merge triples before constructing
+the tokenizer. Production vocabulary selection, asset packaging and hash
+pinning remain separate release steps.
