@@ -1,0 +1,44 @@
+name: Prepare Qwen Portuguese SFT dataset
+
+on:
+  workflow_dispatch:
+    inputs:
+      max_per_category:
+        description: "Optional small test cap per category (0 uses configured quotas)"
+        required: false
+        default: "0"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dataset preparation dependency
+        run: python -m pip install --upgrade pip datasets
+
+      - name: Stream, filter and split Portuguese SFT data
+        run: |
+          python training/qwen/prepare_sft_dataset.py \
+            --output-dir artifacts/qwen-sft \
+            --min-score 4.0 \
+            --max-per-category "${{ inputs.max_per_category }}"
+
+      - name: Upload prepared dataset and provenance manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: GOD-Qwen-Portuguese-SFT-Data
+          path: artifacts/qwen-sft/
+          if-no-files-found: error
+          retention-days: 14
