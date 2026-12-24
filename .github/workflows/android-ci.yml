@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -50,19 +50,10 @@ jobs:
       - name: Run Android tests and build Debug APK
         run: ./gradlew --no-daemon clean testDebugUnitTest assembleDebug
 
-      - name: Publish rolling development APK
-        if: github.event_name != 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          APK_PATH: app/build/outputs/apk/debug/app-debug.apk
-          RELEASE_TAG: god-1.0-dev
-        run: |
-          test -s "$APK_PATH"
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" "$APK_PATH" --clobber
-          else
-            gh release create "$RELEASE_TAG" "$APK_PATH" \
-              --title "GOD 1.0 - Development build" \
-              --notes "Automated DEBUG build from the main branch. Not a production release; model weights and neural inference are not included." \
-              --prerelease
-          fi
+      - name: Upload Debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: GOD-1.0-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
