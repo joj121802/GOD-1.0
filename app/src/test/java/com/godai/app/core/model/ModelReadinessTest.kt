@@ -7,24 +7,32 @@ import org.junit.Test
 
 class ModelReadinessTest {
     @Test
-    fun defaultStateReportsTokenizerImplementationButNotModelReadiness() {
+    fun defaultStateDistinguishesTokenizerCodeFromProductionAssets() {
         val readiness = ModelReadiness()
 
-        assertTrue(readiness.tokenizerAvailable)
+        assertTrue(readiness.tokenizerImplementationAvailable)
+        assertTrue(readiness.architectureAvailable)
+        assertFalse(readiness.productionTokenizerAvailable)
         assertFalse(readiness.canGenerate)
         assertEquals(
-            listOf("pesos treinados", "motor de inferência"),
+            listOf("vocabulário de produção", "pesos treinados", "motor de inferência"),
             readiness.missingComponents
         )
     }
 
     @Test
-    fun generationRequiresAllThreeRealComponents() {
-        assertFalse(ModelReadiness(tokenizerAvailable = true).canGenerate)
-        assertFalse(ModelReadiness(tokenizerAvailable = true, weightsAvailable = true).canGenerate)
+    fun generationRequiresProductionTokenizerWeightsAndRuntime() {
+        assertFalse(ModelReadiness().canGenerate)
+        assertFalse(
+            ModelReadiness(
+                productionTokenizerAvailable = true,
+                weightsAvailable = true
+            ).canGenerate
+        )
         assertTrue(
             ModelReadiness(
-                tokenizerAvailable = true,
+                productionTokenizerAvailable = true,
+                architectureAvailable = true,
                 weightsAvailable = true,
                 runtimeAvailable = true
             ).canGenerate
@@ -34,7 +42,9 @@ class ModelReadinessTest {
     @Test
     fun missingComponentsOnlyListsUnavailableParts() {
         val readiness = ModelReadiness(
-            tokenizerAvailable = true,
+            tokenizerImplementationAvailable = true,
+            productionTokenizerAvailable = true,
+            architectureAvailable = true,
             weightsAvailable = false,
             runtimeAvailable = true
         )
