@@ -154,7 +154,7 @@ def main() -> None:
             )
             validation_loss = evaluate(
                 model, validation_sequences, batch_size=args.batch_size,
-                block_size=args.block_size, batches=args.eval_batches,
+                block_size=block_size, batches=args.eval_batches,
                 rng=eval_rng, device=device
             )
             print(
