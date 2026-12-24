@@ -39,6 +39,24 @@ Use only a corpus you are authorized to use and whose license permits this
 training use. The included demo corpus is synthetic and is not a useful
 conversational training dataset.
 
+## Held-out evaluation
+
+Use a separate corpus that was not used for training or validation:
+
+\`\`\`bash
+python -m training.model.evaluate \\
+  --checkpoint god-checkpoint.pt \\
+  --tokenizer tokenizer.json \\
+  --corpus heldout.txt \\
+  --corpus-source "source name" \\
+  --corpus-license "verified license" \\
+  --output evaluation.json
+\`\`\`
+
+The report includes token-weighted cross-entropy, perplexity, corpus provenance
+and SHA-256 hashes. Perplexity is a language-model metric, not proof of
+instruction-following or conversational quality.
+
 ## Local generation and ONNX export
 
 After a real training run, the checkpoint can be tested locally:
