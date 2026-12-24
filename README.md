@@ -76,7 +76,7 @@ Compile o app com:
 ./gradlew testDebugUnitTest assembleDebug
 ~~~
 
-O APK Debug será gerado em `app/build/outputs/apk/debug/app-debug.apk`.
+O APK Debug será gerado em `app/build/outputs/apk/debug/app-debug.apk`. Quando o CI estiver operacional, o workflow publicará o APK em uma prévia contínua do GitHub Releases para evitar a cota de armazenamento dos artefatos do Actions.
 
 ## Organização
 
@@ -89,4 +89,4 @@ O APK Debug será gerado em `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Estado real
 
-A arquitetura foi validada com testes técnicos, mas os pesos começam aleatórios. Nenhuma alegação de capacidade conversacional deve ser feita até concluir treinamento real, avaliação independente e integração de inferência no Android.
+A arquitetura e o runtime têm testes técnicos planejados no CI, mas a execução remota do GitHub Actions está encerrando antes de criar qualquer job. Os pesos ainda começam aleatórios. Não há modelo treinado no repositório e nenhuma alegação de qualidade conversacional deve ser feita antes de treinamento real, avaliação independente e teste em aparelho.
