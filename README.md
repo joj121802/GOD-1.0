@@ -2,7 +2,7 @@
 
 **Projeto de IA própria, com inferência local como objetivo final.**
 
-> Estado atual: Fase 3 em andamento. A estrutura Android e o tokenizador byte-level BPE estão implementados. O Transformer decoder-only e o pipeline inicial de treinamento foram adicionados. Ainda não existe um checkpoint treinado em corpus de produção nem inferência neural integrada ao Android.
+> Estado atual: Fase 3 em andamento. A estrutura Android, o tokenizador BPE, o Transformer decoder-only, o pipeline de treinamento, o exportador ONNX e o runtime Android estão implementados. Ainda não existe um checkpoint treinado em corpus de produção nem um pacote de modelo validado.
 
 ## O que existe
 
@@ -21,9 +21,9 @@
 - Corpus de produção selecionado, auditado e licenciado.
 - Pesos treinados e avaliados em corpus adequado.
 - Arquivo ONNX treinado, exportado e instalado no Android.
-- Geração neural disponível na interface do aplicativo.
+- Pacote de modelo treinado instalado no aplicativo.
 
-A interface Android não deve fingir que gera respostas enquanto não houver vocabulário de produção, pesos treinados e arquivo ONNX validado instalado.
+A interface Android mantém a geração bloqueada até que um vocabulário de produção, pesos treinados e arquivo ONNX validado sejam instalados. A aba Modelo já permite importar e validar esses três arquivos.
 
 ## Testes Python
 
