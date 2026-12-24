@@ -10,6 +10,7 @@
 - Tokenizador byte-level BPE em Python e Kotlin, com vocabulário JSON compartilhado.
 - Transformer decoder-only em PyTorch: embeddings, atenção causal multi-head, blocos residuais Pre-LN, FFN GELU e projeção de vocabulário.
 - Pipeline inicial de treinamento com corpus local, divisão treino/validação, AdamW, clipping de gradiente e checkpoint com hashes.
+- Avaliação independente em corpus separado, com loss média, perplexity e relatório de hashes/proveniência.
 - Exportador ONNX com manifesto de integridade (hashes do modelo e do tokenizador).
 - Runtime ONNX em Kotlin/Android com validação dos arquivos, inferência local e amostragem autoregressiva.
 - Testes automatizados para tokenizador, arquitetura, causalidade, perda, gradientes, geração e amostragem de dados.
@@ -58,7 +59,7 @@ python -m training.model.train \
   --steps 1000
 ~~~
 
-O script registra perdas de treino/validação e salva o melhor checkpoint. Para geração local de teste após um treinamento real, use `python -m training.model.inference --checkpoint build/god-checkpoint.pt --tokenizer build/tokenizer.json --prompt "Olá, GOD!"`. Para exportar o modelo validado para o runtime Android, use `python -m training.model.export_onnx --checkpoint build/god-checkpoint.pt --tokenizer build/tokenizer.json --output build/god-model.onnx`; isso também cria `build/god-model.onnx.json`. Os padrões de arquitetura são modestos para desenvolvimento; treinamento de qualidade exige dados adequados, avaliação e recursos computacionais suficientes.
+O script registra perdas de treino/validação e salva o melhor checkpoint. Para geração local de teste após um treinamento real, use `python -m training.model.inference --checkpoint build/god-checkpoint.pt --tokenizer build/tokenizer.json --prompt "Olá, GOD!"`. Para exportar o modelo validado para o runtime Android, use `python -m training.model.export_onnx --checkpoint build/god-checkpoint.pt --tokenizer build/tokenizer.json --output build/god-model.onnx`; isso também cria `build/god-model.onnx.json`. Para avaliar em um corpus separado, use `python -m training.model.evaluate --checkpoint build/god-checkpoint.pt --tokenizer build/tokenizer.json --corpus caminho/avaliacao.txt --corpus-source "fonte" --corpus-license "licença verificada" --output build/evaluation.json`. Os padrões de arquitetura são modestos para desenvolvimento; treinamento de qualidade exige dados adequados, avaliação e recursos computacionais suficientes.
 
 ## Requisitos Android
 
