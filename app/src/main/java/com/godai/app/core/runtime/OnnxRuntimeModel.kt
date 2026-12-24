@@ -21,6 +21,7 @@ import kotlin.random.Random
 class OnnxRuntimeModel private constructor(
     private val environment: OrtEnvironment,
     private val session: OrtSession,
+    private val sessionOptions: OrtSession.SessionOptions,
     val tokenizer: ByteBpeTokenizer,
     private val maxSequenceLength: Int,
     private val inputName: String,
@@ -104,7 +105,11 @@ class OnnxRuntimeModel private constructor(
     }
 
     override fun close() {
-        session.close()
+        try {
+            session.close()
+        } finally {
+            sessionOptions.close()
+        }
     }
 
     companion object {
@@ -168,27 +173,40 @@ class OnnxRuntimeModel private constructor(
             }
 
             val environment = OrtEnvironment.getEnvironment()
-            val session = environment.createSession(modelFile.absolutePath)
+            val sessionOptions = OrtSession.SessionOptions()
             try {
-                require(session.inputNames == setOf(inputName)) {
-                    "ONNX model input names do not match the manifest."
+                // XNNPACK is available in the Android package; CPU remains the fallback.
+                try {
+                    sessionOptions.addXnnpack(mapOf("intra_op_num_threads" to "2"))
+                } catch (_: Exception) {
+                    // Keep the default CPU execution provider if XNNPACK cannot initialize.
                 }
-                require(session.outputNames == setOf(outputName)) {
-                    "ONNX model output names do not match the manifest."
+                val session = environment.createSession(modelFile.absolutePath, sessionOptions)
+                try {
+                    require(session.inputNames == setOf(inputName)) {
+                        "ONNX model input names do not match the manifest."
+                    }
+                    require(session.outputNames == setOf(outputName)) {
+                        "ONNX model output names do not match the manifest."
+                    }
+                } catch (error: Exception) {
+                    session.close()
+                    throw error
                 }
+
+                return OnnxRuntimeModel(
+                    environment = environment,
+                    session = session,
+                    sessionOptions = sessionOptions,
+                    tokenizer = tokenizer,
+                    maxSequenceLength = maxSequenceLength,
+                    inputName = inputName,
+                    outputName = outputName
+                )
             } catch (error: Exception) {
-                session.close()
+                sessionOptions.close()
                 throw error
             }
-
-            return OnnxRuntimeModel(
-                environment = environment,
-                session = session,
-                tokenizer = tokenizer,
-                maxSequenceLength = maxSequenceLength,
-                inputName = inputName,
-                outputName = outputName
-            )
         }
 
         private fun requiredString(json: com.google.gson.JsonObject, key: String): String {
