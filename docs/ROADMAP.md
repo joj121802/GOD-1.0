@@ -1,27 +1,29 @@
 # Roadmap e critérios de validação
 
-## Fase 1 — Estrutura Android (atual)
+## Fase 1 — Estrutura Android (concluída)
 
-- [x] Criar estrutura de módulos Android e documentação inicial.
+- [x] Criar a estrutura do módulo Android e documentação.
 - [x] Configurar Kotlin, Compose e Gradle.
 - [x] Criar interface inicial com navegação.
-- [x] Expor status de tokenizador, pesos e runtime sem simular uma IA.
+- [x] Expor estado do tokenizador, pesos e runtime sem simular uma IA.
 - [x] Criar testes unitários e instrumentados.
-- [x] Criar workflow de CI para APK Debug.
-- [ ] Executar o workflow e confirmar `testDebugUnitTest` + `assembleDebug`.
-- [ ] Criar o repositório GitHub remoto `GOD-1.0` e publicar esta estrutura.
+- [x] Publicar o repositório e configurar GitHub Actions.
+- [x] Validar testes unitários Android e assembleDebug.
 
-**Critério de saída:** workflow verde e APK Debug gerado como artefato.
+**Critério atingido:** compilação Android e testes da base aprovados no CI. O upload do APK do primeiro run ficou bloqueado por cota de artefatos.
 
-## Fase 2 — Tokenizador
+## Fase 2 — Tokenizador byte-level BPE (em validação)
 
-- Definir algoritmo (comparar BPE e Unigram com foco em português).
-- Construir vocabulário especial e versionado.
-- Implementar encode/decode determinísticos.
-- Testar acentos, pontuação, espaços, emojis, entradas vazias e round-trip.
-- Fixar versão e hash do vocabulário.
+- [x] Definir BPE em bytes UTF-8 para cobertura universal de caracteres.
+- [x] Reservar tokens especiais e definir IDs estáveis/versionados.
+- [x] Implementar treinamento determinístico, encode/decode e exportação JSON em Python.
+- [x] Implementar encode/decode Kotlin com a mesma convenção de IDs.
+- [x] Testar português, acentos, pontuação, espaços, emojis, vazio, round-trip e merges inválidos.
+- [x] Incluir testes Python e Android no GitHub Actions.
+- [ ] Executar o novo CI e confirmar todos os testes.
+- [ ] Selecionar corpus licenciado de produção, gerar e revisar o vocabulário final, registrar SHA-256 e preparar o asset Android.
 
-**Critério de saída:** corpus de testes aprovado e vocabulário reproduzível.
+**Critério de saída:** CI verde; vocabulário de produção reproduzível, licenciado e versionado; testes de compatibilidade Python/Kotlin aprovados.
 
 ## Fase 3 — Transformer
 

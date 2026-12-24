@@ -2,28 +2,45 @@
 
 **Projeto de IA própria, com inferência local como objetivo final.**
 
-> Estado atual: Fase 1. O GOD 1.0 ainda não possui tokenizador, pesos treinados, Transformer implementado ou geração neural. A interface deixa essa condição explícita e não cria respostas simuladas.
+> Estado atual: Fase 2 em andamento. A estrutura Android da Fase 1 está pronta. O tokenizador byte-level BPE já tem implementação Python e Kotlin, com testes automatizados. Ainda não existe um vocabulário de produção escolhido, Transformer, pesos treinados ou geração neural.
 
-## O que existe nesta entrega
+## O que existe
 
-- Aplicativo Android em Kotlin + Jetpack Compose.
-- Navegação inicial entre Conversa, Modelo e Ajustes.
-- Indicadores de disponibilidade do tokenizador, pesos e motor de inferência.
+- Aplicativo Android em Kotlin + Jetpack Compose, com navegação Conversa, Modelo e Ajustes.
+- Implementação byte-level BPE em Python para treinamento/exportação JSON.
+- Implementação Kotlin de encode/decode com a mesma convenção de IDs.
+- Testes Python e Android para round-trip, português, acentos, emojis, tokens especiais e regras de merge.
+- GitHub Actions para testar o tokenizador Python, executar testes Android e compilar o APK Debug.
+- Documentação de arquitetura, tokenizador, roadmap e compilação.
 - Aplicativo sem permissão INTERNET nesta fase.
-- Testes unitários e instrumentados.
-- GitHub Actions para executar testes e compilar o APK Debug.
-- Documentação de arquitetura, etapas e compilação.
 
 ## O que ainda não existe
 
-- Modelo de linguagem treinado ou corpus incorporado.
-- Tokenizador implementado.
-- Operações Transformer em Kotlin/C++.
-- Geração autoregressiva ativa.
+- Vocabulário/tokenizador de produção treinado em corpus licenciado e incorporado ao APK.
+- Modelo de linguagem, Transformer e pesos treinados.
+- Runtime de inferência e geração autoregressiva.
 
-A conversa fica bloqueada enquanto os componentes reais não estiverem prontos. Isso evita confundir uma interface demonstrativa com uma IA funcional.
+A conversa permanece bloqueada enquanto os componentes reais de modelo e inferência não estiverem prontos. Isso evita confundir a interface com uma IA funcional.
 
-## Requisitos
+## Rodar os testes do tokenizador
+
+Requer Python 3.12 ou superior, sem instalar bibliotecas externas:
+
+~~~bash
+python -m unittest discover -s training/tests -v
+~~~
+
+Treinar um vocabulário de demonstração:
+
+~~~bash
+python -m training.tokenizer.train --input training/examples/demo_corpus.txt --output build/god-tokenizer-demo.json --vocab-size 320
+~~~
+
+O corpus de demonstração é sintético e serve somente para verificar o pipeline. Ele não treina o modelo de linguagem e não deve ser tratado como vocabulário de produção.
+
+Consulte docs/TOKENIZER.md para a convenção de IDs, formato JSON, treinamento e limitações.
+
+## Requisitos Android
 
 - JDK 17.
 - Android SDK Platform 36 e Build Tools 36.0.0.
@@ -32,22 +49,21 @@ A conversa fica bloqueada enquanto os componentes reais não estiverem prontos. 
 - Gradle 8.13.
 - Compose BOM 2025.12.00.
 
-## Abrir e compilar
+Compile o app com:
 
-Abra a pasta do projeto no Android Studio e aguarde a sincronização do Gradle. Via terminal:
-
-```bash
+~~~bash
 ./gradlew testDebugUnitTest assembleDebug
-```
+~~~
 
-O APK Debug será gerado em `app/build/outputs/apk/debug/app-debug.apk`.
+O APK Debug será gerado em app/build/outputs/apk/debug/app-debug.apk.
 
 ## Organização
 
-- `app/`: aplicativo Android e interface.
-- `docs/`: arquitetura, roadmap e compilação.
-- `.github/workflows/android-ci.yml`: testes e compilação automatizada.
+- app/: aplicativo Android, interface e implementação Kotlin do tokenizador.
+- training/: implementação Python, treinamento BPE e testes.
+- docs/: arquitetura, tokenizador, roadmap e compilação.
+- .github/workflows/android-ci.yml: testes e compilação automatizada.
 
 ## Validação
 
-O workflow do GitHub Actions executou com sucesso os testes unitários e `assembleDebug`. O envio do APK como artefato não foi concluído porque a cota de armazenamento de artefatos do GitHub Actions está esgotada. Isso não invalida a compilação, mas impede baixar o APK desse run.
+A Fase 1 teve os testes unitários e assembleDebug aprovados no GitHub Actions. O upload do APK naquele run não foi concluído porque a cota de armazenamento de artefatos do GitHub Actions estava esgotada. A Fase 2 adiciona testes Python e Kotlin ao mesmo workflow; o estado desta nova execução deve ser conferido em Actions.

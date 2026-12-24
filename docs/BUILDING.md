@@ -1,6 +1,6 @@
 # Compilação e CI
 
-## Ambiente
+## Ambiente Android
 
 - JDK 17.
 - Android SDK Platform 36.
@@ -11,17 +11,25 @@
 
 Comandos:
 
-```bash
+~~~bash
 ./gradlew testDebugUnitTest
 ./gradlew assembleDebug
-```
+~~~
 
-O APK Debug fica em `app/build/outputs/apk/debug/app-debug.apk`.
+O APK Debug fica em app/build/outputs/apk/debug/app-debug.apk.
+
+## Ambiente Python
+
+- Python 3.12 ou superior.
+- Nenhuma dependência externa para treinar/testar o tokenizador.
+
+~~~bash
+python -m unittest discover -s training/tests -v
+python -m training.tokenizer.train --input training/examples/demo_corpus.txt --output build/god-tokenizer-demo.json --vocab-size 320
+~~~
 
 ## GitHub Actions
 
-O workflow `.github/workflows/android-ci.yml` executa testes unitários e compila o APK Debug em cada push/pull request. A compilação e os testes foram concluídos com sucesso no run mais recente. O upload do artefato falhou porque a cota de armazenamento de artefatos do GitHub Actions está esgotada.
+O workflow .github/workflows/android-ci.yml testa o tokenizador Python, executa testes unitários Android e compila o APK Debug em cada push/pull request.
 
-## Limitação da entrega
-
-O APK foi compilado no runner do GitHub, mas não pôde ser anexado ao run devido à cota de armazenamento. Não declarar o APK como disponível para download até que o upload seja concluído.
+O upload do APK é uma etapa separada. Em uma execução anterior, a compilação e os testes passaram, mas o upload foi bloqueado porque a cota de armazenamento de artefatos do GitHub Actions estava esgotada. Verifique o resultado de cada etapa em Actions, sem confundir falha de upload com falha de compilação.

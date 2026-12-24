@@ -1,28 +1,18 @@
 # File inventory
 
-Files in this package:
-- `.editorconfig` (152 bytes)
-- `.github/workflows/android-ci.yml` (1224 bytes)
-- `.gitignore` (128 bytes)
-- `LICENSE` (818 bytes)
-- `README.md` (3251 bytes)
-- `app/build.gradle.kts` (1851 bytes)
-- `app/proguard-rules.pro` (104 bytes)
-- `app/src/androidTest/java/com/godai/app/GODAppInstrumentedTest.kt` (883 bytes)
-- `app/src/main/AndroidManifest.xml` (655 bytes)
-- `app/src/main/java/com/godai/app/GodApp.kt` (5935 bytes)
-- `app/src/main/java/com/godai/app/MainActivity.kt` (419 bytes)
-- `app/src/main/java/com/godai/app/core/model/ModelReadiness.kt` (719 bytes)
-- `app/src/main/java/com/godai/app/ui/theme/Color.kt` (255 bytes)
-- `app/src/main/java/com/godai/app/ui/theme/Theme.kt` (786 bytes)
-- `app/src/main/res/values/strings.xml` (109 bytes)
-- `app/src/test/java/com/godai/app/core/model/ModelReadinessTest.kt` (1260 bytes)
-- `build.gradle.kts` (148 bytes)
-- `docs/ARCHITECTURE.md` (2268 bytes)
-- `docs/BUILDING.md` (1436 bytes)
-- `docs/ROADMAP.md` (2861 bytes)
-- `gradle/wrapper/gradle-wrapper.properties` (252 bytes)
-- `gradle.properties` (149 bytes)
-- `gradlew` (857 bytes)
-- `gradlew.bat` (799 bytes)
-- `settings.gradle.kts` (327 bytes)
+## Android
+- app/src/main/java/com/godai/app/: aplicação Compose.
+- app/src/main/java/com/godai/app/core/tokenizer/ByteBpeTokenizer.kt: encoder/decoder Kotlin byte-level BPE.
+- app/src/test/java/com/godai/app/core/tokenizer/ByteBpeTokenizerTest.kt: testes Kotlin do tokenizador.
+
+## Python
+- training/tokenizer/bpe.py: BPE, encode/decode, validação e serialização JSON.
+- training/tokenizer/train.py: CLI de treinamento do vocabulário.
+- training/tests/test_bpe.py: testes unitários Python.
+- training/examples/demo_corpus.txt: corpus sintético exclusivo para demonstração do pipeline.
+
+## Documentação e automação
+- docs/TOKENIZER.md: formato, IDs, comandos e limites.
+- docs/ARCHITECTURE.md: arquitetura do projeto.
+- docs/ROADMAP.md: fases e critérios de validação.
+- .github/workflows/android-ci.yml: testes Python/Android e build Debug.
