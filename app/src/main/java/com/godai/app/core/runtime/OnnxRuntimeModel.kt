@@ -31,7 +31,7 @@ class OnnxRuntimeModel private constructor(
     fun nextTokenLogits(tokenIds: LongArray): FloatArray {
         check(tokenIds.isNotEmpty()) { "At least one input token is required." }
         require(tokenIds.size <= maxSequenceLength) { "Input exceeds the model context length." }
-        require(tokenIds.all { it in 0 until tokenizer.vocabSize.toLong() }) {
+        require(tokenIds.all { it >= 0L && it < tokenizer.vocabSize.toLong() }) {
             "Input contains a token outside the tokenizer vocabulary."
         }
 
@@ -71,12 +71,12 @@ class OnnxRuntimeModel private constructor(
         if (generated.isEmpty()) generated.add(ByteBpeTokenizer.BOS_ID)
         val random = Random(seed)
 
-        repeat(maxNewTokens) {
+        for (step in 0 until maxNewTokens) {
             val context = generated.takeLast(maxSequenceLength).map(Int::toLong).toLongArray()
             val logits = nextTokenLogits(context)
             val next = sampleToken(logits, temperature, topK, random)
             generated.add(next)
-            if (next == ByteBpeTokenizer.EOS_ID) return@repeat
+            if (next == ByteBpeTokenizer.EOS_ID) break
         }
         return tokenizer.decode(generated)
     }
@@ -206,7 +206,7 @@ class OnnxRuntimeModel private constructor(
                     digest.update(buffer, 0, count)
                 }
             }
-            return digest.digest().joinToString("") { "%02x".format(it) }
+            return digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
         }
     }
 }
