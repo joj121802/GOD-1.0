@@ -160,6 +160,7 @@ class GODTransformer(nn.Module):
         max_new_tokens: int,
         temperature: float = 1.0,
         top_k: int | None = None,
+        eos_token_id: int | None = None,
     ) -> torch.Tensor:
         if max_new_tokens < 0:
             raise ValueError("max_new_tokens cannot be negative")
@@ -167,6 +168,8 @@ class GODTransformer(nn.Module):
             raise ValueError("temperature must be positive")
         if top_k is not None and top_k <= 0:
             raise ValueError("top_k must be positive when provided")
+        if eos_token_id is not None and not 0 <= eos_token_id < self.config.vocab_size:
+            raise ValueError("eos_token_id is outside the vocabulary")
         if input_ids.ndim != 2 or input_ids.shape[1] == 0:
             raise ValueError("input_ids must be a non-empty [batch, sequence] tensor")
 
@@ -184,6 +187,8 @@ class GODTransformer(nn.Module):
                 probabilities = F.softmax(next_logits, dim=-1)
                 next_token = torch.multinomial(probabilities, num_samples=1)
                 generated = torch.cat((generated, next_token), dim=1)
+                if eos_token_id is not None and torch.all(next_token == eos_token_id).item():
+                    break
         finally:
             self.train(was_training)
         return generated
