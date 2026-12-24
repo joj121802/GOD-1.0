@@ -51,6 +51,8 @@ python -m training.model.train \
   --corpus caminho/corpus.txt \
   --tokenizer build/tokenizer.json \
   --output build/god-checkpoint.pt \
+  --corpus-source "identificação da fonte" \
+  --corpus-license "licença/autorização verificada" \
   --steps 1000
 ~~~
 
