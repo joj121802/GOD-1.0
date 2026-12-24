@@ -4,6 +4,7 @@ import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 import java.nio.charset.StandardCharsets
+import com.google.gson.JsonParser
 
 /** A merge learned by the Python trainer, with the same token IDs and order. */
 data class BpeMerge(
@@ -134,6 +135,46 @@ class ByteBpeTokenizer(
     private fun Int.toHex(): String = toString(16).padStart(2, '0')
 
     companion object {
+        /** Loads the exact JSON schema emitted by the Python BPE trainer. */
+        fun fromJson(json: String): ByteBpeTokenizer {
+            val root = try {
+                JsonParser.parseString(json).asJsonObject
+            } catch (error: Exception) {
+                throw IllegalArgumentException("Invalid tokenizer JSON.", error)
+            }
+            require(root.get("format")?.asString == "god-byte-bpe") { "Unsupported tokenizer format." }
+            require(root.get("version")?.asInt == 1) { "Unsupported tokenizer version." }
+            val expected = mapOf("<|pad|>" to 0, "<|bos|>" to 1, "<|eos|>" to 2, "<|unk|>" to 3)
+            val specials = root.getAsJsonObject("special_tokens")
+                ?: throw IllegalArgumentException("Missing special_tokens object.")
+            val actual = specials.entrySet().associate { (key, value) -> key to value.asInt }
+            require(actual == expected) { "Incompatible special-token map." }
+
+            val vocabJson = root.getAsJsonArray("vocab")
+                ?: throw IllegalArgumentException("Missing vocab array.")
+            val vocab = vocabJson.map { item ->
+                require(item.isJsonPrimitive && item.asJsonPrimitive.isString) {
+                    "Vocabulary entries must be strings."
+                }
+                item.asString
+            }
+            val mergesJson = root.getAsJsonArray("merges")
+                ?: throw IllegalArgumentException("Missing merges array.")
+            val merges = mergesJson.map { item ->
+                require(item.isJsonArray && item.asJsonArray.size() == 3) {
+                    "Each merge must contain three integer IDs."
+                }
+                val ids = item.asJsonArray.map { value ->
+                    require(value.isJsonPrimitive && value.asJsonPrimitive.isNumber) {
+                        "Merge IDs must be numbers."
+                    }
+                    value.asBigDecimal.toBigIntegerExact().intValueExact()
+                }
+                BpeMerge(ids[0], ids[1], ids[2])
+            }
+            return ByteBpeTokenizer(vocab, merges)
+        }
+
         const val PAD_ID = 0
         const val BOS_ID = 1
         const val EOS_ID = 2
