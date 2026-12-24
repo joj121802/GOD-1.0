@@ -11,6 +11,10 @@
 
 > Estado atual: Fase 3 em andamento. A estrutura Android, o tokenizador BPE, o Transformer decoder-only, o pipeline de treinamento, o exportador ONNX e o runtime Android estão implementados. Ainda não existe um checkpoint treinado em corpus de produção nem um pacote de modelo validado.
 
+## Especificação do Nexus
+
+A identidade, arquitetura, processo de treinamento e critérios para declarar uma versão pronta estão documentados em [docs/NEXUS_1.0.md](docs/NEXUS_1.0.md).
+
 ## O que existe
 
 - Aplicativo Android em Kotlin + Jetpack Compose, com navegação Conversa, Modelo e Ajustes.
