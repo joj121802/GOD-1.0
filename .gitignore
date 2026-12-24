@@ -11,3 +11,9 @@
 *.apk
 *.aab
 *.hprof
+
+# Local training checkpoints and exported model binaries
+*.pt
+*.pth
+*.onnx
+*.safetensors
