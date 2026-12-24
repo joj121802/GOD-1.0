@@ -27,6 +27,7 @@ jobs:
             tar -xzf .god-starter.tar.gz -C /tmp/god-starter
             test -d /tmp/god-starter/god-1.0
             cp -a /tmp/god-starter/god-1.0/. .
+            rm -f .github/workflows/android-ci.yml
             rm -rf .god-bootstrap .god-starter.tar.gz BOOTSTRAP_TRIGGER.txt
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
