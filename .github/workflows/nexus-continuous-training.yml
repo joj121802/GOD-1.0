@@ -1,0 +1,109 @@
+name: Nexus Continuous Pretraining
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 */6 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nexus-continuous-pretraining
+  cancel-in-progress: false
+
+jobs:
+  train:
+    name: Resume Nexus training on persistent GPU runner
+    # Requires a self-hosted Linux x64 runner with an NVIDIA GPU, CUDA-enabled
+    # PyTorch, and the corpus/tokenizer paths configured as repository variables.
+    runs-on: [self-hosted, linux, x64, gpu]
+    timeout-minutes: 350
+    env:
+      NEXUS_CORPUS_PATH: ${{ vars.NEXUS_CORPUS_PATH }}
+      NEXUS_TOKENIZER_PATH: ${{ vars.NEXUS_TOKENIZER_PATH }}
+      NEXUS_CORPUS_SOURCE: ${{ vars.NEXUS_CORPUS_SOURCE }}
+      NEXUS_CORPUS_LICENSE: ${{ vars.NEXUS_CORPUS_LICENSE }}
+      NEXUS_STATE_DIR: ${{ vars.NEXUS_STATE_DIR }}
+    steps:
+      - name: Checkout training code
+        uses: actions/checkout@v5
+
+      - name: Validate persistent training inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${NEXUS_CORPUS_PATH:?Configure repository variable NEXUS_CORPUS_PATH}"
+          : "${NEXUS_TOKENIZER_PATH:?Configure repository variable NEXUS_TOKENIZER_PATH}"
+          : "${NEXUS_CORPUS_SOURCE:?Configure repository variable NEXUS_CORPUS_SOURCE}"
+          : "${NEXUS_CORPUS_LICENSE:?Configure repository variable NEXUS_CORPUS_LICENSE}"
+          test -s "$NEXUS_CORPUS_PATH"
+          test -s "$NEXUS_TOKENIZER_PATH"
+          echo "Corpus and frozen tokenizer found."
+          echo "Corpus SHA256: $(sha256sum "$NEXUS_CORPUS_PATH" | cut -d' ' -f1)"
+          echo "Tokenizer SHA256: $(sha256sum "$NEXUS_TOKENIZER_PATH" | cut -d' ' -f1)"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install training dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r training/requirements.txt
+
+      - name: Verify CUDA
+        run: |
+          python - <<'PY'
+          import torch
+          print("PyTorch:", torch.__version__)
+          print("CUDA available:", torch.cuda.is_available())
+          if not torch.cuda.is_available():
+              raise SystemExit("This workflow requires a CUDA-enabled self-hosted GPU runner.")
+          print("GPU:", torch.cuda.get_device_name(0))
+          PY
+
+      - name: Train next recoverable chunk
+        shell: bash
+        run: |
+          set -euo pipefail
+          STATE_DIR="${NEXUS_STATE_DIR:-$HOME/nexus-state/GOD-1.0}"
+          mkdir -p "$STATE_DIR"
+          CHECKPOINT="$STATE_DIR/nexus-1.0-last.pt"
+          RESUME_ARGS=()
+          if [ -s "$CHECKPOINT" ]; then
+            RESUME_ARGS=(--resume "$CHECKPOINT")
+          fi
+          python -m training.model.train \
+            --corpus "$NEXUS_CORPUS_PATH" \
+            --corpus-source "$NEXUS_CORPUS_SOURCE" \
+            --corpus-license "$NEXUS_CORPUS_LICENSE" \
+            --tokenizer "$NEXUS_TOKENIZER_PATH" \
+            --output "$CHECKPOINT" \
+            "${RESUME_ARGS[@]}" \
+            --target-tokens 1000000000 \
+            --max-steps 1000 \
+            --checkpoint-interval 50 \
+            --eval-interval 100 \
+            --batch-size 8 \
+            --block-size 512 \
+            --device cuda
+
+      - name: Report checkpoint state
+        if: always()
+        shell: bash
+        run: |
+          STATE_DIR="${NEXUS_STATE_DIR:-$HOME/nexus-state/GOD-1.0}"
+          if [ -s "$STATE_DIR/nexus-1.0-last.pt" ]; then
+            python - "$STATE_DIR/nexus-1.0-last.pt" <<'PY'
+          import sys, torch
+          state = torch.load(sys.argv[1], map_location="cpu", weights_only=False)
+          print("Nexus step:", state.get("step"))
+          print("Tokens processed:", state.get("tokens_seen"))
+          print("Target tokens:", state.get("target_tokens"))
+          print("Corpus SHA256:", state.get("corpus_sha256"))
+          PY
+          else
+            echo "No checkpoint has been created yet."
+          fi
