@@ -56,6 +56,22 @@ class ByteBpeTokenizerTest {
         }
     }
 
+    @Test
+    fun rejectsFractionalJsonMergeIds() {
+        val json = tokenizerVocabularyJson().replace("[120,108,260]", "[120.5,108,260]")
+        assertThrows(IllegalArgumentException::class.java) {
+            ByteBpeTokenizer.fromJson(json)
+        }
+    }
+
+    @Test
+    fun rejectsFractionalJsonVersions() {
+        val json = tokenizerVocabularyJson().replace("\"version\":1", "\"version\":1.5")
+        assertThrows(IllegalArgumentException::class.java) {
+            ByteBpeTokenizer.fromJson(json)
+        }
+    }
+
     private fun tokenizerVocabularyJson(): String {
         val vocab = mutableListOf("\"<|pad|>\"", "\"<|bos|>\"", "\"<|eos|>\"", "\"<|unk|>\"")
         vocab += (0..255).map { "\"" + it.toString(16).padStart(2, '0') + "\"" }
