@@ -1,4 +1,4 @@
-"""Export a validated GOD checkpoint to ONNX for mobile inference."""
+"""Export a validated Nexus 1.0 checkpoint to ONNX for mobile inference."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from training.model.train import sha256_file
 import torch
 
 from training.model.inference import load_model
+from training.model.identity import MODEL_ID, MODEL_NAME, MODEL_VERSION
 
 
 class _LogitsOnly(torch.nn.Module):
@@ -64,6 +65,9 @@ def export_onnx(
     manifest = {
         "format": "god-onnx-model",
         "version": 1,
+        "model_id": MODEL_ID,
+        "model_name": MODEL_NAME,
+        "model_version": MODEL_VERSION,
         "input_name": "input_ids",
         "output_name": "logits",
         "vocab_size": tokenizer.vocab_size,
@@ -81,7 +85,7 @@ def export_onnx(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Exporta um checkpoint GOD validado para ONNX.")
+    parser = argparse.ArgumentParser(description="Exporta um checkpoint Nexus 1.0 validado para ONNX.")
     parser.add_argument("--checkpoint", required=True, type=Path)
     parser.add_argument("--tokenizer", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
