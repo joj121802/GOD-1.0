@@ -65,14 +65,14 @@ fun GODApp() {
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text("MOTOR NÃO INTEGRADO", style = MaterialTheme.typography.labelLarge)
-                            Text("Nenhum modelo neural carregado", style = MaterialTheme.typography.titleLarge)
-                            Text("Esta é a estrutura inicial. Não existem pesos treinados nem geração neural nesta versão.")
+                            Text("Modelo neural ainda não integrado", style = MaterialTheme.typography.titleLarge)
+                            Text("O tokenizador BPE já foi implementado. Ainda faltam o vocabulário de produção, os pesos treinados e o motor de inferência.")
                             OutlinedTextField(
                                 value = "",
                                 onValueChange = {},
                                 enabled = false,
                                 modifier = Modifier.fillMaxWidth(),
-                                placeholder = { Text("Aguardando o motor neural…") }
+                                placeholder = { Text("Geração bloqueada até integrar o modelo neural…") }
                             )
                             Button(onClick = { page = 1 }, modifier = Modifier.fillMaxWidth()) {
                                 Icon(Icons.Outlined.Memory, contentDescription = null)
@@ -110,7 +110,7 @@ fun GODApp() {
                     Text("Privacidade", style = MaterialTheme.typography.titleMedium)
                     Text("Esta versão não declara permissão de internet. O uso de rede será opcional em uma fase futura.")
                     Spacer(Modifier.height(8.dp))
-                    Text("GOD 1.0 • versão 1.0.0 • Fase 1")
+                    Text("GOD 1.0 • versão 1.0.0 • Fase 2")
                 }
             }
         }
