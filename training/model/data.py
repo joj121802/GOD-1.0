@@ -32,14 +32,10 @@ def encode_documents(
         tokenizer.encode(document, add_bos=True, add_eos=True)
         for document in documents
     ]
-    usable = [tokens for tokens in encoded if len(tokens) >= 2]
+    # Exclude empty documents (which contain only BOS and EOS).
+    usable = [tokens for tokens in encoded if len(tokens) > 2]
     if not usable:
         raise ValueError("Corpus produced no trainable token sequences.")
-    if not any(len(tokens) >= block_size + 1 for tokens in usable):
-        raise ValueError(
-            f"No document contains at least {block_size + 1} tokens. "
-            "Use a smaller block size or longer documents."
-        )
     return usable
 
 
