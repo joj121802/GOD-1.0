@@ -72,7 +72,7 @@ fun GODApp() {
                                 onValueChange = {},
                                 enabled = false,
                                 modifier = Modifier.fillMaxWidth(),
-                                placeholder = { Text("Geração indisponível até concluir o treinamento e integrar o runtime…") }
+                                placeholder = { Text("Geração indisponível até instalar o vocabulário e o modelo ONNX treinado…") }
                             )
                             Button(onClick = { page = 1 }, modifier = Modifier.fillMaxWidth()) {
                                 Icon(Icons.Outlined.Memory, contentDescription = null)
