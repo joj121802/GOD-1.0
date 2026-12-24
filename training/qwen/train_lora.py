@@ -50,38 +50,68 @@ def build_dataset(rows, tokenizer, max_length: int) -> Dataset:
     skipped = 0
     for row in rows:
         messages = row["messages"]
+        if not messages or messages[-1].get("role") != "assistant":
+            skipped += 1
+            continue
         try:
-            ids = tokenizer.apply_chat_template(
+            full_ids = tokenizer.apply_chat_template(
                 messages,
                 tokenize=True,
                 add_generation_prompt=False,
                 truncation=True,
                 max_length=max_length,
             )
+            # Mask system/user/prompt tokens: only the final assistant answer
+            # contributes to the supervised loss.
+            prompt_messages = messages[:-1]
+            prompt_ids = tokenizer.apply_chat_template(
+                prompt_messages,
+                tokenize=True,
+                add_generation_prompt=True,
+                truncation=True,
+                max_length=max_length,
+            )
         except Exception:
             skipped += 1
             continue
-        if not isinstance(ids, list) or len(ids) < 4:
+        if not isinstance(full_ids, list) or not isinstance(prompt_ids, list):
             skipped += 1
             continue
-        encoded.append({"input_ids": ids, "attention_mask": [1] * len(ids)})
+        answer_start = len(prompt_ids)
+        if answer_start >= len(full_ids):
+            skipped += 1
+            continue
+        labels = [-100] * answer_start + full_ids[answer_start:]
+        if len(labels) != len(full_ids) or all(token == -100 for token in labels):
+            skipped += 1
+            continue
+        encoded.append({
+            "input_ids": full_ids,
+            "attention_mask": [1] * len(full_ids),
+            "labels": labels,
+        })
     if not encoded:
         raise ValueError("Nenhum diálogo pôde ser convertido pelo chat template do modelo.")
     print(f"Exemplos tokenizados: {len(encoded)}; ignorados: {skipped}")
     return Dataset.from_list(encoded)
-
 
 class CausalPaddingCollator:
     def __init__(self, tokenizer):
         self.tokenizer = tokenizer
 
     def __call__(self, features):
-        batch = self.tokenizer.pad(features, padding=True, return_tensors="pt")
-        labels = batch["input_ids"].clone()
-        labels[batch["attention_mask"] == 0] = -100
-        batch["labels"] = labels
+        labels = [feature["labels"] for feature in features]
+        model_features = [
+            {"input_ids": feature["input_ids"], "attention_mask": feature["attention_mask"]}
+            for feature in features
+        ]
+        batch = self.tokenizer.pad(model_features, padding=True, return_tensors="pt")
+        max_length = batch["input_ids"].shape[1]
+        padded_labels = [
+            label + [-100] * (max_length - len(label)) for label in labels
+        ]
+        batch["labels"] = torch.tensor(padded_labels, dtype=torch.long)
         return batch
-
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Fine-tuning LoRA do Qwen em português.")
