@@ -1,8 +1,6 @@
-# GOD 1.0 Transformer
+# Nexus 1.0 Transformer
 
-The model is a decoder-only, autoregressive Transformer implemented with
-PyTorch modules in `training/model/`. Android inference uses ONNX Runtime
-locally; the architecture and weights remain GOD project artifacts.
+Nexus 1.0 is the original decoder-only autoregressive model developed for the GOD 1.0 Android application. It is implemented with PyTorch primitives in `training/model/`; PyTorch is the training framework, not a pretrained model. Android inference uses ONNX Runtime to execute the project's exported Nexus weights locally.
 
 ## Architecture
 
@@ -22,7 +20,7 @@ provided.
 ## Training pipeline
 
 `training/model/data.py` reads UTF-8 documents separated by blank lines,
-encodes each with the GOD BPE tokenizer, and samples independent next-token
+encodes each with the Nexus BPE tokenizer, and samples independent next-token
 windows. `training/model/train.py` provides a local training CLI with an
 explicit train/validation split, AdamW, gradient clipping, periodic evaluation,
 and best-validation checkpoint saving.
@@ -32,7 +30,7 @@ Example:
 ```bash
 python -m pip install -r training/requirements.txt
 python -m training.tokenizer.train --input corpus.txt --output tokenizer.json --vocab-size 8000
-python -m training.model.train --corpus corpus.txt --tokenizer tokenizer.json --output god-checkpoint.pt --corpus-source "source name" --corpus-license "verified license"
+python -m training.model.train --corpus corpus.txt --tokenizer tokenizer.json --output nexus-1.0-checkpoint.pt --corpus-source "source name" --corpus-license "verified license"
 ```
 
 Use only a corpus you are authorized to use and whose license permits this
@@ -65,7 +63,7 @@ After a real training run, the checkpoint can be tested locally:
 python -m training.model.inference \
   --checkpoint god-checkpoint.pt \
   --tokenizer tokenizer.json \
-  --prompt "Olá, GOD!"
+  --prompt "Olá, Nexus!"
 ```
 
 Export the same checkpoint for Android:
@@ -74,7 +72,7 @@ Export the same checkpoint for Android:
 python -m training.model.export_onnx \
   --checkpoint god-checkpoint.pt \
   --tokenizer tokenizer.json \
-  --output god-model.onnx
+  --output nexus-1.0.onnx
 ```
 
 The exporter checks the ONNX graph and creates a companion
@@ -108,7 +106,7 @@ and ONNX graph export.
 
 ## Checkpoint contents
 
-The checkpoint stores a format/version marker, model config, model and
+The checkpoint stores the Nexus 1.0 identity and version, format marker, model config, model and
 optimizer state, training step, best validation loss, SHA-256 hashes of the
 tokenizer and corpus, corpus source/license metadata, and the training seed.
 It is a PyTorch checkpoint for the training environment, not the Android
@@ -117,6 +115,6 @@ runtime format.
 ## Current limitation
 
 No production corpus has been selected, no training run has been completed,
-and no trained checkpoint is included. The model starts with randomly
-initialized weights. Passing unit tests validates implementation mechanics,
+and no trained Nexus 1.0 checkpoint is included. Its parameters currently
+start from random initialization. Passing unit tests validates implementation mechanics,
 not language ability or conversational quality.
