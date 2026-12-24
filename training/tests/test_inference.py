@@ -69,7 +69,7 @@ class InferenceLoadingTests(unittest.TestCase):
                 max_seq_len=16,
                 dropout=0.0,
             )
-            model = GODTransformer(config)
+            model = NexusTransformer(config)
             torch.save(
                 {
                     "format": "god-transformer",
