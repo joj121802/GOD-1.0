@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 import torch
+import onnxruntime as ort
 
 from training.model.config import TransformerConfig
 from training.model.export_onnx import export_onnx
@@ -58,6 +59,21 @@ class OnnxExportTests(unittest.TestCase):
             onnx.checker.check_model(graph)
             self.assertEqual("input_ids", graph.graph.input[0].name)
             self.assertEqual("logits", graph.graph.output[0].name)
+
+            session = ort.InferenceSession(str(result), providers=["CPUExecutionProvider"])
+            model.eval()
+            for sequence_length in (2, 7):
+                input_ids = torch.randint(0, tokenizer.vocab_size, (1, sequence_length), dtype=torch.long)
+                with torch.no_grad():
+                    expected, _ = model(input_ids)
+                actual = session.run(["logits"], {"input_ids": input_ids.numpy()})[0]
+                self.assertEqual(tuple(expected.shape), tuple(actual.shape))
+                torch.testing.assert_close(
+                    torch.from_numpy(actual),
+                    expected,
+                    rtol=1e-4,
+                    atol=1e-5
+                )
 
 
 if __name__ == "__main__":
