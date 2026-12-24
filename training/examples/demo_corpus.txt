@@ -1,0 +1,11 @@
+O GOD 1.0 é um projeto experimental de inteligência artificial local.
+Ele será desenvolvido em etapas, com código próprio, testes e documentação.
+
+A linguagem portuguesa tem acentos, pontuação e palavras de diferentes tamanhos.
+O tokenizador precisa preservar espaços, quebras de linha e caracteres Unicode.
+
+O byte-level BPE aprende combinações frequentes de bytes sem perder a capacidade de representar qualquer texto UTF-8.
+Este arquivo serve apenas para testar o comando de treinamento do tokenizador.
+Ele não é um conjunto de dados para treinar o modelo de linguagem.
+
+Uma sequência pode conter símbolos, números, sinais e emojis: 😀 🚀 🏀
