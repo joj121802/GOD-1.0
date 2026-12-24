@@ -24,14 +24,6 @@ class CausalSelfAttention(nn.Module):
         self.proj = nn.Linear(config.d_model, config.d_model, bias=True)
         self.attention_dropout = nn.Dropout(config.dropout)
         self.residual_dropout = nn.Dropout(config.dropout)
-        self.register_buffer(
-            "causal_mask",
-            torch.triu(
-                torch.ones(config.max_seq_len, config.max_seq_len, dtype=torch.bool),
-                diagonal=1,
-            ),
-            persistent=False,
-        )
 
     def forward(self, hidden: torch.Tensor) -> torch.Tensor:
         batch, seq_len, width = hidden.shape
@@ -47,7 +39,10 @@ class CausalSelfAttention(nn.Module):
 
         # Explicit masked attention keeps the graph exportable to ONNX.
         scores = torch.matmul(query, key.transpose(-2, -1)) / math.sqrt(self.head_dim)
-        blocked = self.causal_mask[:seq_len, :seq_len]
+        # Build the mask from the runtime sequence length. This keeps the
+        # sequence axis dynamic when the model is exported to ONNX.
+        positions = torch.arange(seq_len, device=hidden.device)
+        blocked = positions.unsqueeze(0) > positions.unsqueeze(1)
         scores = scores.masked_fill(blocked, torch.finfo(scores.dtype).min)
         weights = F.softmax(scores, dim=-1)
         weights = self.attention_dropout(weights)
@@ -181,6 +176,9 @@ class NexusTransformer(nn.Module):
                 context = generated[:, -self.config.max_seq_len :]
                 logits, _ = self(context)
                 next_logits = logits[:, -1, :] / temperature
+                # PAD and BOS are structural tokens, never normal generated text.
+                next_logits[:, 0] = float("-inf")
+                next_logits[:, 1] = float("-inf")
                 if top_k is not None and top_k < next_logits.shape[-1]:
                     threshold = torch.topk(next_logits, top_k, dim=-1).values[:, -1, None]
                     next_logits = next_logits.masked_fill(next_logits < threshold, float("-inf"))
