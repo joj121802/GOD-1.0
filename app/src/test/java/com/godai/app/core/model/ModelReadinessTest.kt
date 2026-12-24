@@ -7,12 +7,13 @@ import org.junit.Test
 
 class ModelReadinessTest {
     @Test
-    fun defaultStateDoesNotClaimModelIsReady() {
+    fun defaultStateReportsTokenizerImplementationButNotModelReadiness() {
         val readiness = ModelReadiness()
 
+        assertTrue(readiness.tokenizerAvailable)
         assertFalse(readiness.canGenerate)
         assertEquals(
-            listOf("tokenizador", "pesos treinados", "motor de inferência"),
+            listOf("pesos treinados", "motor de inferência"),
             readiness.missingComponents
         )
     }
