@@ -38,6 +38,21 @@ Use only a corpus you are authorized to use and whose license permits this
 training use. The included demo corpus is synthetic and is not a useful
 conversational training dataset.
 
+## Local generation
+
+After a real training run, the checkpoint can be loaded without network access:
+
+```bash
+python -m training.model.inference \
+  --checkpoint god-checkpoint.pt \
+  --tokenizer tokenizer.json \
+  --prompt "Olá, GOD!"
+```
+
+The loader verifies the checkpoint format, tokenizer SHA-256 and vocabulary
+size before loading model weights. Randomly initialized or untrained weights
+will not provide useful conversation.
+
 ## Development tests
 
 ```bash
