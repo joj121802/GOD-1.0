@@ -45,6 +45,16 @@ python -m training.tokenizer.train --input caminho/corpus.txt --output build/tok
 
 O corpus sintético em `training/examples/demo_corpus.txt` serve apenas para testar o pipeline, não para treinar um modelo conversacional.
 
+## Preparar conversas
+
+Para dados em formato JSONL, converta conversas para o padrão de treino do app:
+
+~~~bash
+python -m training.data.format_chat_jsonl --input conversas.jsonl --output build/corpus-chat.txt
+~~~
+
+Cada linha JSONL deve conter um objeto com `messages`, e cada mensagem deve ter `role` e `content`. Os papéis aceitos são `system`, `user` e `assistant`; cada mensagem do usuário precisa de uma resposta do assistente. Use apenas conversas que você tenha autorização para usar no treinamento e remova dados pessoais desnecessários.
+
 ## Treinar o Transformer
 
 Com tokenizador e corpus preparados:
