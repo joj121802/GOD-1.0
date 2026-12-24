@@ -54,7 +54,7 @@ python -m training.model.train \
   --steps 1000
 ~~~
 
-O script registra perdas de treino/validação e salva o melhor checkpoint. Os padrões de arquitetura são modestos para desenvolvimento; treinamento de qualidade exige dados adequados, avaliação e recursos computacionais suficientes. O checkpoint ainda não é um formato Android.
+O script registra perdas de treino/validação e salva o melhor checkpoint. Para geração local de teste após um treinamento real, use `python -m training.model.inference --checkpoint build/god-checkpoint.pt --tokenizer build/tokenizer.json --prompt "Olá, GOD!"`. Os padrões de arquitetura são modestos para desenvolvimento; treinamento de qualidade exige dados adequados, avaliação e recursos computacionais suficientes. O checkpoint ainda não é um formato Android.
 
 ## Requisitos Android
 
