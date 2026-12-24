@@ -64,15 +64,15 @@ fun GODApp() {
                 0 -> {
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("MOTOR NÃO INTEGRADO", style = MaterialTheme.typography.labelLarge)
-                            Text("Modelo neural ainda não integrado", style = MaterialTheme.typography.titleLarge)
-                            Text("O tokenizador BPE já foi implementado. Ainda faltam o vocabulário de produção, os pesos treinados e o motor de inferência.")
+                            Text("PESOS AINDA NÃO TREINADOS", style = MaterialTheme.typography.labelLarge)
+                            Text("Arquitetura Transformer implementada", style = MaterialTheme.typography.titleLarge)
+                            Text("O código do tokenizador BPE e a arquitetura neural já existem. Ainda faltam um vocabulário de produção, treinamento real dos pesos e o motor de inferência no Android.")
                             OutlinedTextField(
                                 value = "",
                                 onValueChange = {},
                                 enabled = false,
                                 modifier = Modifier.fillMaxWidth(),
-                                placeholder = { Text("Geração bloqueada até integrar o modelo neural…") }
+                                placeholder = { Text("Geração indisponível até concluir o treinamento e integrar o runtime…") }
                             )
                             Button(onClick = { page = 1 }, modifier = Modifier.fillMaxWidth()) {
                                 Icon(Icons.Outlined.Memory, contentDescription = null)
@@ -89,28 +89,35 @@ fun GODApp() {
                 }
                 1 -> {
                     Text("Estado do modelo", style = MaterialTheme.typography.titleLarge)
-                    listOf(
-                        "Tokenizador próprio" to readiness.tokenizerAvailable,
+                    val components = listOf(
+                        "Código do tokenizador BPE" to readiness.tokenizerImplementationAvailable,
+                        "Vocabulário de produção" to readiness.productionTokenizerAvailable,
+                        "Arquitetura Transformer" to readiness.architectureAvailable,
                         "Pesos treinados" to readiness.weightsAvailable,
-                        "Motor de inferência" to readiness.runtimeAvailable
-                    ).forEach { (name, available) ->
+                        "Motor de inferência Android" to readiness.runtimeAvailable
+                    )
+                    components.forEach { (name, available) ->
                         Card(Modifier.fillMaxWidth()) {
                             Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(name)
-                                Text(if (available) "PRONTO" else "PENDENTE", color = MaterialTheme.colorScheme.primary)
+                                Text(
+                                    if (available) "IMPLEMENTADO" else "PENDENTE",
+                                    color = MaterialTheme.colorScheme.primary
+                                )
                             }
                         }
                     }
                     Text("Geração habilitada: ${if (readiness.canGenerate) "sim" else "não"}")
+                    Text("O Transformer foi testado tecnicamente, mas seus pesos ainda começam aleatórios.")
                 }
                 else -> {
                     Text("Ajustes", style = MaterialTheme.typography.titleLarge)
-                    Text("Temperatura e limite de tokens serão habilitados quando a geração real estiver implementada.")
+                    Text("Temperatura e limite de tokens serão habilitados quando a inferência real estiver integrada.")
                     HorizontalDivider()
                     Text("Privacidade", style = MaterialTheme.typography.titleMedium)
                     Text("Esta versão não declara permissão de internet. O uso de rede será opcional em uma fase futura.")
                     Spacer(Modifier.height(8.dp))
-                    Text("GOD 1.0 • versão 1.0.0 • Fase 2")
+                    Text("GOD 1.0 • versão 1.0.0 • Fase 3")
                 }
             }
         }
