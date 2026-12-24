@@ -1,0 +1,212 @@
+package com.godai.app.core.runtime
+
+import ai.onnxruntime.OnnxTensor
+import ai.onnxruntime.OrtEnvironment
+import ai.onnxruntime.OrtSession
+import com.godai.app.core.tokenizer.ByteBpeTokenizer
+import com.google.gson.JsonParser
+import java.io.File
+import java.io.FileInputStream
+import java.math.BigDecimal
+import java.nio.LongBuffer
+import java.security.MessageDigest
+import kotlin.math.exp
+import kotlin.random.Random
+
+/**
+ * Local ONNX Runtime bridge for the GOD decoder-only Transformer.
+ *
+ * The model, manifest and tokenizer are loaded from local files. This class
+ * never opens a network connection.
+ */
+class OnnxRuntimeModel private constructor(
+    private val environment: OrtEnvironment,
+    private val session: OrtSession,
+    val tokenizer: ByteBpeTokenizer,
+    private val maxSequenceLength: Int,
+    private val inputName: String,
+    private val outputName: String
+) : AutoCloseable {
+
+    fun nextTokenLogits(tokenIds: LongArray): FloatArray {
+        check(tokenIds.isNotEmpty()) { "At least one input token is required." }
+        require(tokenIds.size <= maxSequenceLength) { "Input exceeds the model context length." }
+        require(tokenIds.all { it in 0 until tokenizer.vocabSize.toLong() }) {
+            "Input contains a token outside the tokenizer vocabulary."
+        }
+
+        val shape = longArrayOf(1L, tokenIds.size.toLong())
+        OnnxTensor.createTensor(environment, LongBuffer.wrap(tokenIds), shape).use { input ->
+            session.run(mapOf(inputName to input)).use { result ->
+                val output = result.get(0) as? OnnxTensor
+                    ?: throw IllegalStateException("The ONNX model did not return a tensor.")
+                @Suppress("UNCHECKED_CAST")
+                val values = output.value as? Array<Array<FloatArray>>
+                    ?: throw IllegalStateException("Unexpected ONNX logits tensor shape.")
+                require(values.size == 1 && values[0].isNotEmpty()) {
+                    "ONNX logits must have shape [1, sequence, vocabulary]."
+                }
+                val logits = values[0].last()
+                require(logits.size == tokenizer.vocabSize) {
+                    "Model output vocabulary does not match the tokenizer."
+                }
+                require(logits.all { it.isFinite() }) { "Model returned non-finite logits." }
+                return logits.copyOf()
+            }
+        }
+    }
+
+    fun generate(
+        prompt: String,
+        maxNewTokens: Int = 64,
+        temperature: Float = 0.8f,
+        topK: Int = 40,
+        seed: Int = 42
+    ): String {
+        require(maxNewTokens >= 0) { "maxNewTokens cannot be negative." }
+        require(temperature.isFinite() && temperature > 0f) { "temperature must be finite and positive." }
+        require(topK > 0) { "topK must be positive." }
+
+        val generated = tokenizer.encode(prompt, addBos = true).toMutableList()
+        if (generated.isEmpty()) generated.add(ByteBpeTokenizer.BOS_ID)
+        val random = Random(seed)
+
+        repeat(maxNewTokens) {
+            val context = generated.takeLast(maxSequenceLength).map(Int::toLong).toLongArray()
+            val logits = nextTokenLogits(context)
+            val next = sampleToken(logits, temperature, topK, random)
+            generated.add(next)
+            if (next == ByteBpeTokenizer.EOS_ID) return@repeat
+        }
+        return tokenizer.decode(generated)
+    }
+
+    private fun sampleToken(
+        logits: FloatArray,
+        temperature: Float,
+        topK: Int,
+        random: Random
+    ): Int {
+        val candidates = logits.indices
+            .sortedByDescending { logits[it] }
+            .take(topK.coerceAtMost(logits.size))
+        val scaled = candidates.map { logits[it] / temperature }
+        val maximum = scaled.maxOrNull() ?: error("No output candidates.")
+        val weights = scaled.map { exp((it - maximum).toDouble()) }
+        val total = weights.sum()
+        var draw = random.nextDouble() * total
+        for (index in candidates.indices) {
+            draw -= weights[index]
+            if (draw <= 0.0) return candidates[index]
+        }
+        return candidates.last()
+    }
+
+    override fun close() {
+        session.close()
+    }
+
+    companion object {
+        private const val MANIFEST_FORMAT = "god-onnx-model"
+        private const val MANIFEST_VERSION = 1
+
+        fun load(
+            modelFile: File,
+            manifestFile: File,
+            tokenizerFile: File
+        ): OnnxRuntimeModel {
+            require(modelFile.isFile) { "ONNX model file was not found." }
+            require(manifestFile.isFile) { "ONNX manifest file was not found." }
+            require(tokenizerFile.isFile) { "Tokenizer file was not found." }
+
+            val manifest = try {
+                JsonParser.parseString(manifestFile.readText(Charsets.UTF_8)).asJsonObject
+            } catch (error: Exception) {
+                throw IllegalArgumentException("Invalid GOD model manifest.", error)
+            }
+            require(manifest.get("format")?.asString == MANIFEST_FORMAT) {
+                "Unsupported GOD ONNX manifest format."
+            }
+            require(exactInt(manifest.get("version"), "version") == MANIFEST_VERSION) {
+                "Unsupported GOD ONNX manifest version."
+            }
+
+            val inputName = requiredString(manifest, "input_name")
+            val outputName = requiredString(manifest, "output_name")
+            require(inputName == "input_ids" && outputName == "logits") {
+                "Unexpected ONNX input/output names."
+            }
+            val vocabSize = exactInt(manifest.get("vocab_size"), "vocab_size")
+            val maxSequenceLength = exactInt(manifest.get("max_seq_len"), "max_seq_len")
+            require(vocabSize >= 260 && maxSequenceLength > 0) {
+                "Invalid model dimensions in manifest."
+            }
+
+            val tokenizer = ByteBpeTokenizer.fromJson(tokenizerFile.readText(Charsets.UTF_8))
+            require(tokenizer.vocabSize == vocabSize) {
+                "Tokenizer vocabulary size does not match model manifest."
+            }
+            require(sha256(tokenizerFile) == requiredString(manifest, "tokenizer_sha256")) {
+                "Tokenizer SHA-256 does not match model manifest."
+            }
+            require(sha256(modelFile) == requiredString(manifest, "onnx_sha256")) {
+                "ONNX model SHA-256 does not match model manifest."
+            }
+
+            val environment = OrtEnvironment.getEnvironment()
+            val session = environment.createSession(modelFile.absolutePath)
+            try {
+                require(session.inputNames.contains(inputName)) {
+                    "ONNX model is missing its declared input."
+                }
+                require(session.outputNames.contains(outputName)) {
+                    "ONNX model is missing its declared output."
+                }
+            } catch (error: Exception) {
+                session.close()
+                throw error
+            }
+
+            return OnnxRuntimeModel(
+                environment = environment,
+                session = session,
+                tokenizer = tokenizer,
+                maxSequenceLength = maxSequenceLength,
+                inputName = inputName,
+                outputName = outputName
+            )
+        }
+
+        private fun requiredString(json: com.google.gson.JsonObject, key: String): String {
+            val value = json.get(key)
+            require(value != null && value.isJsonPrimitive && value.asJsonPrimitive.isString) {
+                "Manifest field '$key' must be a string."
+            }
+            return value.asString
+        }
+
+        private fun exactInt(value: com.google.gson.JsonElement?, label: String): Int {
+            require(value != null && value.isJsonPrimitive && value.asJsonPrimitive.isNumber) {
+                "Manifest field '$label' must be an integer."
+            }
+            return try {
+                value.asBigDecimal.toBigIntegerExact().intValueExact()
+            } catch (error: ArithmeticException) {
+                throw IllegalArgumentException("Manifest field '$label' must be a 32-bit integer.", error)
+            }
+        }
+
+        private fun sha256(file: File): String {
+            val digest = MessageDigest.getInstance("SHA-256")
+            FileInputStream(file).use { input ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                }
+            }
+            return digest.digest().joinToString("") { "%02x".format(it) }
+        }
+    }
+}
