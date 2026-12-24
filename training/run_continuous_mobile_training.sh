@@ -30,7 +30,7 @@ D_MODEL="${NEXUS_D_MODEL:-64}"
 HEADS="${NEXUS_HEADS:-4}"
 LAYERS="${NEXUS_LAYERS:-2}"
 D_FF="${NEXUS_D_FF:-128}"
-PAUSE_SECONDS="${NEXUS_PAUSE_SECONDS:-180}"
+PAUSE_SECONDS="${NEXUS_PAUSE_SECONDS:-3660}"
 
 case "$STAGE_STEPS:$CHECKPOINT_INTERVAL:$EVAL_INTERVAL:$PAUSE_SECONDS" in
   *[!0-9:]*|:*|*::*|*:) echo "ERRO: passos, intervalos e pausa devem ser números inteiros."; exit 2 ;;
@@ -42,7 +42,7 @@ esac
 mkdir -p "$(dirname "$CHECKPOINT")"
 stage=0
 echo "Nexus em modo contínuo por etapas. Checkpoint: $CHECKPOINT"
-echo "Etapas de $STAGE_STEPS passos; pausa de $PAUSE_SECONDS segundos."
+echo "Etapas de $STAGE_STEPS passos; pausa de $((PAUSE_SECONDS / 60)) minuto(s) e $((PAUSE_SECONDS % 60)) segundo(s)."
 echo "Para interromper, pressione Ctrl+C. Não deixe o aparelho sem supervisão."
 
 while true; do
