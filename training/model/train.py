@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import json
 import random
 from pathlib import Path
 
@@ -52,6 +51,8 @@ def main() -> None:
         description="Treina localmente o Transformer autorregressivo do GOD 1.0."
     )
     parser.add_argument("--corpus", required=True, type=Path, help="TXT UTF-8 próprio/licenciado, documentos separados por linha em branco.")
+    parser.add_argument("--corpus-source", required=True, help="Origem/documentação do corpus.")
+    parser.add_argument("--corpus-license", required=True, help="Licença ou base de autorização do corpus.")
     parser.add_argument("--tokenizer", required=True, type=Path, help="JSON BPE produzido pelo GOD.")
     parser.add_argument("--output", required=True, type=Path, help="Arquivo .pt do checkpoint.")
     parser.add_argument("--steps", type=int, default=1000)
@@ -73,6 +74,8 @@ def main() -> None:
     for name in ("steps", "batch_size", "block_size", "eval_interval", "eval_batches"):
         if getattr(args, name) <= 0:
             parser.error(f"--{name.replace('_', '-')} precisa ser positivo.")
+    if not args.corpus_source.strip() or not args.corpus_license.strip():
+        parser.error("--corpus-source e --corpus-license não podem ficar vazios.")
     if args.learning_rate <= 0:
         parser.error("--learning-rate precisa ser positivo.")
     if not 0.0 < args.validation_fraction < 0.5:
@@ -120,6 +123,8 @@ def main() -> None:
     print(f"Dispositivo: {device}")
     print(f"Documentos: treino={len(training_documents)}, validação={len(validation_documents)}")
     print(f"Tokens no vocabulário: {tokenizer.vocab_size}")
+    print(f"Origem do corpus: {args.corpus_source}")
+    print(f"Licença/autorização declarada: {args.corpus_license}")
     print(f"Parâmetros treináveis: {sum(p.numel() for p in model.parameters() if p.requires_grad):,}")
 
     for step in range(1, args.steps + 1):
@@ -162,6 +167,8 @@ def main() -> None:
                     "best_validation_loss": best_validation_loss,
                     "tokenizer_sha256": sha256_file(args.tokenizer),
                     "corpus_sha256": sha256_file(args.corpus),
+                    "corpus_source": args.corpus_source,
+                    "corpus_license": args.corpus_license,
                     "training_seed": args.seed,
                 }
                 torch.save(checkpoint, args.output)
