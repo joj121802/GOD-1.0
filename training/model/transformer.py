@@ -1,4 +1,4 @@
-"""A small, from-scratch decoder-only Transformer for GOD 1.0.
+"""Nexus 1.0: a from-scratch decoder-only Transformer developed for GOD 1.0.
 
 This implementation uses PyTorch primitives, but defines GOD's own model
 architecture and parameters. It does not call hosted models or external APIs.
@@ -86,7 +86,7 @@ class TransformerBlock(nn.Module):
         return hidden
 
 
-class GODTransformer(nn.Module):
+class NexusTransformer(nn.Module):
     """Autoregressive language model that predicts the next BPE token."""
 
     def __init__(self, config: TransformerConfig) -> None:
@@ -192,3 +192,7 @@ class GODTransformer(nn.Module):
         finally:
             self.train(was_training)
         return generated
+
+
+# Backward-compatible name for existing GOD app and test imports.
+GODTransformer = NexusTransformer
