@@ -1,6 +1,13 @@
 # GOD 1.0
 
-**Projeto de IA própria, com inferência local como objetivo final.**
+**Aplicativo Android próprio para executar o Nexus 1.0, modelo neural autoral desenvolvido e treinado do zero.**
+
+## Identidade do projeto
+
+- **GOD 1.0:** aplicativo Android e ambiente de execução.
+- **Nexus 1.0:** modelo neural próprio, com arquitetura, inicialização de parâmetros e pesos treinados no projeto.
+- **PyTorch:** framework usado para implementar e treinar o Nexus; não é um modelo pré-treinado.
+- **ONNX:** formato de exportação para executar os pesos do Nexus no Android; não é um modelo de terceiros.
 
 > Estado atual: Fase 3 em andamento. A estrutura Android, o tokenizador BPE, o Transformer decoder-only, o pipeline de treinamento, o exportador ONNX e o runtime Android estão implementados. Ainda não existe um checkpoint treinado em corpus de produção nem um pacote de modelo validado.
 
@@ -8,7 +15,7 @@
 
 - Aplicativo Android em Kotlin + Jetpack Compose, com navegação Conversa, Modelo e Ajustes.
 - Tokenizador byte-level BPE em Python e Kotlin, com vocabulário JSON compartilhado.
-- Transformer decoder-only em PyTorch: embeddings, atenção causal multi-head, blocos residuais Pre-LN, FFN GELU e projeção de vocabulário.
+- Nexus 1.0, Transformer decoder-only implementado no projeto usando primitivas do PyTorch: embeddings, atenção causal multi-head, blocos residuais Pre-LN, FFN GELU e projeção de vocabulário.
 - Pipeline inicial de treinamento com corpus local, divisão treino/validação, AdamW, clipping de gradiente e checkpoint com hashes.
 - Avaliação independente em corpus separado, com loss média, perplexity e relatório de hashes/proveniência.
 - Exportador ONNX com manifesto de integridade (hashes do modelo e do tokenizador).
@@ -63,13 +70,13 @@ Com tokenizador e corpus preparados:
 python -m training.model.train \
   --corpus caminho/corpus.txt \
   --tokenizer build/tokenizer.json \
-  --output build/god-checkpoint.pt \
+  --output build/nexus-1.0-checkpoint.pt \
   --corpus-source "identificação da fonte" \
   --corpus-license "licença/autorização verificada" \
   --steps 1000
 ~~~
 
-O script registra perdas de treino/validação e salva o melhor checkpoint. Para geração local de teste após um treinamento real, use `python -m training.model.inference --checkpoint build/god-checkpoint.pt --tokenizer build/tokenizer.json --prompt "Olá, GOD!"`. Para exportar o modelo validado para o runtime Android, use `python -m training.model.export_onnx --checkpoint build/god-checkpoint.pt --tokenizer build/tokenizer.json --output build/god-model.onnx`; isso também cria `build/god-model.onnx.json`. Para avaliar em um corpus separado, use `python -m training.model.evaluate --checkpoint build/god-checkpoint.pt --tokenizer build/tokenizer.json --corpus caminho/avaliacao.txt --corpus-source "fonte" --corpus-license "licença verificada" --output build/evaluation.json`. Os padrões de arquitetura são modestos para desenvolvimento; treinamento de qualidade exige dados adequados, avaliação e recursos computacionais suficientes.
+O script registra perdas de treino/validação e salva o melhor checkpoint. Para geração local de teste após um treinamento real, use `python -m training.model.inference --checkpoint build/god-checkpoint.pt --tokenizer build/tokenizer.json --prompt "Olá, Nexus!"`. Para exportar o modelo validado para o runtime Android, use `python -m training.model.export_onnx --checkpoint build/god-checkpoint.pt --tokenizer build/tokenizer.json --output build/nexus-1.0.onnx`; isso também cria `build/god-model.onnx.json`. Para avaliar em um corpus separado, use `python -m training.model.evaluate --checkpoint build/god-checkpoint.pt --tokenizer build/tokenizer.json --corpus caminho/avaliacao.txt --corpus-source "fonte" --corpus-license "licença verificada" --output build/evaluation.json`. Os padrões de arquitetura são modestos para desenvolvimento; treinamento de qualidade exige dados adequados, avaliação e recursos computacionais suficientes.
 
 ## Requisitos Android
 
