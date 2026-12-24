@@ -138,6 +138,11 @@ class OnnxRuntimeModel private constructor(
             require(exactInt(manifest.get("version"), "version") == MANIFEST_VERSION) {
                 "Unsupported GOD ONNX manifest version."
             }
+            require(manifest.get("model_id")?.asString == "nexus-1.0" &&
+                manifest.get("model_name")?.asString == "Nexus 1.0" &&
+                manifest.get("model_version")?.asString == "1.0.0") {
+                "This package is not a Nexus 1.0 model."
+            }
 
             val inputName = requiredString(manifest, "input_name")
             val outputName = requiredString(manifest, "output_name")
