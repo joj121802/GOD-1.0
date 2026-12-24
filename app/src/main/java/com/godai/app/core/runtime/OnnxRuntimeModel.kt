@@ -91,9 +91,14 @@ class OnnxRuntimeModel private constructor(
         topK: Int,
         random: Random
     ): Int {
+        // PAD and BOS are structural markers, not valid generated text.
         val candidates = logits.indices
+            .asSequence()
+            .filter { it != ByteBpeTokenizer.PAD_ID && it != ByteBpeTokenizer.BOS_ID }
             .sortedByDescending { logits[it] }
-            .take(topK.coerceAtMost(logits.size))
+            .take(topK)
+            .toList()
+        require(candidates.isNotEmpty()) { "Model returned no generatable token candidates." }
         val scaled = candidates.map { logits[it].toDouble() / temperature.toDouble() }
         val maximum = scaled.maxOrNull() ?: error("No output candidates.")
         val weights = scaled.map { exp((it - maximum).toDouble()) }
