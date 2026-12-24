@@ -1,4 +1,4 @@
-"""Train GOD 1.0 on a user-supplied, properly licensed text corpus."""
+"""Train Nexus 1.0 on a user-supplied, properly licensed text corpus."""
 
 from __future__ import annotations
 
@@ -11,7 +11,8 @@ import torch
 
 from training.model.config import TransformerConfig
 from training.model.data import encode_documents, read_documents, sample_batch
-from training.model.transformer import GODTransformer
+from training.model.transformer import NexusTransformer
+from training.model.identity import MODEL_ID, MODEL_NAME, MODEL_VERSION
 from training.tokenizer.bpe import ByteBPETokenizer
 
 
@@ -25,7 +26,7 @@ def sha256_file(path: Path) -> str:
 
 @torch.no_grad()
 def evaluate(
-    model: GODTransformer,
+    model: NexusTransformer,
     sequences: list[list[int]],
     *,
     batch_size: int,
@@ -48,7 +49,7 @@ def evaluate(
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Treina localmente o Transformer autorregressivo do GOD 1.0."
+        description="Treina localmente o modelo neural Nexus 1.0."
     )
     parser.add_argument("--corpus", required=True, type=Path, help="TXT UTF-8 próprio/licenciado, documentos separados por linha em branco.")
     parser.add_argument("--corpus-source", required=True, help="Origem/documentação do corpus.")
@@ -119,7 +120,7 @@ def main() -> None:
         max_seq_len=block_size,
         dropout=args.dropout,
     )
-    model = GODTransformer(config).to(device)
+    model = NexusTransformer(config).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
     batch_rng = random.Random(args.seed + 1)
     eval_rng = random.Random(args.seed + 2)
@@ -166,6 +167,9 @@ def main() -> None:
                 checkpoint = {
                     "format": "god-transformer",
                     "format_version": 1,
+                    "model_id": MODEL_ID,
+                    "model_name": MODEL_NAME,
+                    "model_version": MODEL_VERSION,
                     "model_config": config.to_dict(),
                     "model_state_dict": model.state_dict(),
                     "optimizer_state_dict": optimizer.state_dict(),
