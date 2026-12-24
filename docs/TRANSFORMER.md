@@ -31,7 +31,7 @@ Example:
 ```bash
 python -m pip install -r training/requirements.txt
 python -m training.tokenizer.train --input corpus.txt --output tokenizer.json --vocab-size 8000
-python -m training.model.train --corpus corpus.txt --tokenizer tokenizer.json --output god-checkpoint.pt
+python -m training.model.train --corpus corpus.txt --tokenizer tokenizer.json --output god-checkpoint.pt --corpus-source "source name" --corpus-license "verified license"
 ```
 
 Use only a corpus you are authorized to use and whose license permits this
