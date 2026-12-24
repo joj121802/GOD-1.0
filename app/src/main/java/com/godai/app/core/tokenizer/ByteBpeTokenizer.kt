@@ -25,8 +25,8 @@ class ByteBpeTokenizer(
     private val merges: List<BpeMerge> = merges.toList()
 
     init {
-        require(this.vocabulary.size >= BASE_VOCAB_SIZE) {
-            "The vocabulary must contain the four special tokens and all 256 byte tokens."
+        require(this.vocabulary.size in BASE_VOCAB_SIZE..MAX_VOCAB_SIZE) {
+            "The vocabulary must contain the four special tokens and all 256 byte tokens, and stay within the supported size limit."
         }
         require(this.vocabulary.take(BYTE_OFFSET) == SPECIAL_TOKENS) {
             "Special tokens must occupy IDs 0 through 3 in the expected order."
@@ -142,12 +142,18 @@ class ByteBpeTokenizer(
             } catch (error: Exception) {
                 throw IllegalArgumentException("Invalid tokenizer JSON.", error)
             }
-            require(root.get("format")?.asString == "god-byte-bpe") { "Unsupported tokenizer format." }
-            require(root.get("version")?.asInt == 1) { "Unsupported tokenizer version." }
+            require(root.get("format")?.let {
+                it.isJsonPrimitive && it.asJsonPrimitive.isString && it.asString == FORMAT_NAME
+            } == true) { "Unsupported tokenizer format." }
+            require(root.get("version")?.let { exactInt(it, "version") } == FORMAT_VERSION) {
+                "Unsupported tokenizer version."
+            }
             val expected = mapOf("<|pad|>" to 0, "<|bos|>" to 1, "<|eos|>" to 2, "<|unk|>" to 3)
             val specials = root.getAsJsonObject("special_tokens")
                 ?: throw IllegalArgumentException("Missing special_tokens object.")
-            val actual = specials.entrySet().associate { (key, value) -> key to value.asInt }
+            val actual = specials.entrySet().associate { (key, value) ->
+                key to exactInt(value, "special token ID")
+            }
             require(actual == expected) { "Incompatible special-token map." }
 
             val vocabJson = root.getAsJsonArray("vocab")
@@ -168,7 +174,7 @@ class ByteBpeTokenizer(
                     require(value.isJsonPrimitive && value.asJsonPrimitive.isNumber) {
                         "Merge IDs must be numbers."
                     }
-                    value.asBigDecimal.toBigIntegerExact().intValueExact()
+                    exactInt(value, "merge ID")
                 }
                 BpeMerge(ids[0], ids[1], ids[2])
             }
@@ -181,6 +187,20 @@ class ByteBpeTokenizer(
         const val UNK_ID = 3
         private const val BYTE_OFFSET = 4
         private const val BASE_VOCAB_SIZE = BYTE_OFFSET + 256
+        private const val MAX_VOCAB_SIZE = 1_000_000
+        private const val FORMAT_NAME = "god-byte-bpe"
+        private const val FORMAT_VERSION = 1
         private val SPECIAL_TOKENS = listOf("<|pad|>", "<|bos|>", "<|eos|>", "<|unk|>")
+
+        private fun exactInt(value: com.google.gson.JsonElement, label: String): Int {
+            require(value.isJsonPrimitive && value.asJsonPrimitive.isNumber) {
+                "$label must be an integer."
+            }
+            return try {
+                value.asBigDecimal.toBigIntegerExact().intValueExact()
+            } catch (error: ArithmeticException) {
+                throw IllegalArgumentException("$label must be a 32-bit integer.", error)
+            }
+        }
     }
 }
