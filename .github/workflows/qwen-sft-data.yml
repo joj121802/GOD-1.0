@@ -39,7 +39,7 @@ jobs:
           python training/qwen/prepare_sft_dataset.py \
             --output-dir artifacts/qwen-sft \
             --min-score 4.0 \
-            --max-per-category "${{ inputs.max_per_category }}"
+            --max-per-category "${{ inputs.max_per_category || '0' }}"
 
       - name: Upload prepared dataset and provenance manifest
         uses: actions/upload-artifact@v4
