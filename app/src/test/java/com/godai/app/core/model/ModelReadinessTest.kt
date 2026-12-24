@@ -7,34 +7,44 @@ import org.junit.Test
 
 class ModelReadinessTest {
     @Test
-    fun defaultStateDistinguishesTokenizerCodeFromProductionAssets() {
+    fun defaultStateDistinguishesImplementedCodeFromMissingModelAssets() {
         val readiness = ModelReadiness()
 
         assertTrue(readiness.tokenizerImplementationAvailable)
         assertTrue(readiness.architectureAvailable)
+        assertTrue(readiness.runtimeImplementationAvailable)
         assertFalse(readiness.productionTokenizerAvailable)
+        assertFalse(readiness.weightsAvailable)
+        assertFalse(readiness.onnxModelAvailable)
         assertFalse(readiness.canGenerate)
         assertEquals(
-            listOf("vocabulário de produção", "pesos treinados", "motor de inferência"),
+            listOf(
+                "vocabulário de produção",
+                "pesos treinados",
+                "modelo ONNX exportado e instalado"
+            ),
             readiness.missingComponents
         )
     }
 
     @Test
-    fun generationRequiresProductionTokenizerWeightsAndRuntime() {
+    fun generationRequiresAllModelAssetsAndRuntime() {
         assertFalse(ModelReadiness().canGenerate)
-        assertFalse(
-            ModelReadiness(
-                productionTokenizerAvailable = true,
-                weightsAvailable = true
-            ).canGenerate
-        )
         assertTrue(
             ModelReadiness(
                 productionTokenizerAvailable = true,
                 architectureAvailable = true,
                 weightsAvailable = true,
-                runtimeAvailable = true
+                runtimeImplementationAvailable = true,
+                onnxModelAvailable = true
+            ).canGenerate
+        )
+        assertFalse(
+            ModelReadiness(
+                productionTokenizerAvailable = true,
+                weightsAvailable = true,
+                onnxModelAvailable = true,
+                runtimeImplementationAvailable = false
             ).canGenerate
         )
     }
@@ -45,10 +55,11 @@ class ModelReadinessTest {
             tokenizerImplementationAvailable = true,
             productionTokenizerAvailable = true,
             architectureAvailable = true,
-            weightsAvailable = false,
-            runtimeAvailable = true
+            weightsAvailable = true,
+            runtimeImplementationAvailable = true,
+            onnxModelAvailable = false
         )
 
-        assertEquals(listOf("pesos treinados"), readiness.missingComponents)
+        assertEquals(listOf("modelo ONNX exportado e instalado"), readiness.missingComponents)
     }
 }
