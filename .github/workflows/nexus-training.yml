@@ -35,42 +35,13 @@ jobs:
         run: python -m unittest discover -s training/tests -v
 
       - name: Train Nexus BPE tokenizer
-        run: |
-          python -m training.tokenizer.train \
-            --input training/data/nexus_seed_corpus.txt \
-            --output artifacts/nexus_tokenizer.json \
-            --vocab-size 512 \
-            --min-frequency 2
+        run: python -m training.tokenizer.train --input training/data/nexus_seed_corpus.txt --output artifacts/nexus_tokenizer.json --vocab-size 512 --min-frequency 2
 
       - name: Train Nexus Transformer from random initialization
-        run: |
-          python -m training.model.train \
-            --corpus training/data/nexus_seed_corpus.txt \
-            --corpus-source "Original Portuguese seed corpus authored for the GOD 1.0 project" \
-            --corpus-license "Original project-authored text; authorized for use in GOD 1.0" \
-            --tokenizer artifacts/nexus_tokenizer.json \
-            --output artifacts/nexus-1.0-experimental.pt \
-            --steps 400 \
-            --batch-size 4 \
-            --block-size 128 \
-            --learning-rate 0.0003 \
-            --eval-interval 100 \
-            --eval-batches 3 \
-            --validation-fraction 0.10 \
-            --d-model 128 \
-            --heads 4 \
-            --layers 2 \
-            --d-ff 512 \
-            --dropout 0.1 \
-            --seed 42 \
-            --device cpu
+        run: python -m training.model.train --corpus training/data/nexus_seed_corpus.txt --corpus-source "Original Portuguese seed corpus authored for the GOD 1.0 project" --corpus-license "Original project-authored text; authorized for use in GOD 1.0" --tokenizer artifacts/nexus_tokenizer.json --output artifacts/nexus-1.0-experimental.pt --steps 400 --batch-size 4 --block-size 128 --learning-rate 0.0003 --eval-interval 100 --eval-batches 3 --validation-fraction 0.10 --d-model 128 --heads 4 --layers 2 --d-ff 512 --dropout 0.1 --seed 42 --device cpu
 
       - name: Export trained checkpoint to ONNX
-        run: |
-          python -m training.model.export_onnx \
-            --checkpoint artifacts/nexus-1.0-experimental.pt \
-            --tokenizer artifacts/nexus_tokenizer.json \
-            --output artifacts/nexus-1.0-experimental.onnx
+        run: python -m training.model.export_onnx --checkpoint artifacts/nexus-1.0-experimental.pt --tokenizer artifacts/nexus_tokenizer.json --output artifacts/nexus-1.0-experimental.onnx
 
       - name: Upload Nexus training artifacts
         uses: actions/upload-artifact@v4
