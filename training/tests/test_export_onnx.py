@@ -11,7 +11,8 @@ import onnxruntime as ort
 
 from training.model.config import TransformerConfig
 from training.model.export_onnx import export_onnx
-from training.model.transformer import GODTransformer
+from training.model.transformer import NexusTransformer
+from training.model.identity import MODEL_ID, MODEL_NAME, MODEL_VERSION
 from training.tokenizer.bpe import train_bpe
 
 
@@ -35,11 +36,14 @@ class OnnxExportTests(unittest.TestCase):
                 max_seq_len=16,
                 dropout=0.0,
             )
-            model = GODTransformer(config)
+            model = NexusTransformer(config)
             torch.save(
                 {
                     "format": "god-transformer",
                     "format_version": 1,
+                    "model_id": MODEL_ID,
+                    "model_name": MODEL_NAME,
+                    "model_version": MODEL_VERSION,
                     "model_config": config.to_dict(),
                     "model_state_dict": model.state_dict(),
                     "tokenizer_sha256": hashlib.sha256(tokenizer_path.read_bytes()).hexdigest(),
@@ -53,6 +57,8 @@ class OnnxExportTests(unittest.TestCase):
             self.assertTrue(manifest_path.is_file())
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
             self.assertEqual("god-onnx-model", manifest["format"])
+            self.assertEqual("Nexus 1.0", manifest["model_name"])
+            self.assertEqual("nexus-1.0", manifest["model_id"])
             self.assertEqual(tokenizer.vocab_size, manifest["vocab_size"])
             self.assertEqual(64, len(manifest["onnx_sha256"]))
             graph = onnx.load(str(result))
