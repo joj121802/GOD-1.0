@@ -94,3 +94,18 @@ A cada nova execução, o script detecta o checkpoint e retoma. É possível aju
 **Compatibilidade importante:** o script requer que o ambiente Python no Android consiga importar PyTorch. O APK GOD/ONNX é para inferência e não fornece, por si só, PyTorch para treinamento. Se o ambiente Android não tiver PyTorch funcional, a etapa não começa; não há treinamento em segundo plano mágico.
 
 Não executar por horas sem supervisão, não treinar enquanto o aparelho estiver quente, e interromper se houver aquecimento desconfortável ou alertas térmicos. O corpus-semente atual continua pequeno demais para treino de qualidade ou para representar 1 bilhão de tokens únicos.
+
+
+## Preparação em um único comando no Android
+
+O script `training/prepare_mobile_training.sh` verifica Python, cria o tokenizador BPE a partir do corpus indicado e verifica se PyTorch está realmente disponível antes de iniciar o treino. Ele não baixa dados nem inventa licença.
+
+Exemplo (substitua os caminhos, a fonte e a licença por dados verdadeiros):
+
+```bash
+NEXUS_CORPUS_SOURCE="nome e endereço da fonte" \
+NEXUS_CORPUS_LICENSE="licença ou autorização confirmada" \
+bash training/prepare_mobile_training.sh corpus.txt build/tokenizer.json build/nexus-last.pt
+```
+
+Se PyTorch não puder ser importado no ambiente Python do Android, o script para antes do treinamento. O tokenizador pode ter sido criado, mas nenhum passo nem token de treinamento será contado. O aplicativo Android atual usa ONNX somente para inferência, não para treinar.
