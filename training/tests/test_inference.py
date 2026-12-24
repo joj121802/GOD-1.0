@@ -9,7 +9,8 @@ import torch
 
 from training.model.config import TransformerConfig
 from training.model.inference import load_model
-from training.model.transformer import GODTransformer
+from training.model.transformer import NexusTransformer
+from training.model.identity import MODEL_ID, MODEL_NAME, MODEL_VERSION
 from training.tokenizer.bpe import train_bpe
 
 
@@ -30,12 +31,15 @@ class InferenceLoadingTests(unittest.TestCase):
                 max_seq_len=16,
                 dropout=0.0,
             )
-            model = GODTransformer(config)
+            model = NexusTransformer(config)
             digest = hashlib.sha256(tokenizer_path.read_bytes()).hexdigest()
             torch.save(
                 {
                     "format": "god-transformer",
                     "format_version": 1,
+                    "model_id": MODEL_ID,
+                    "model_name": MODEL_NAME,
+                    "model_version": MODEL_VERSION,
                     "model_config": config.to_dict(),
                     "model_state_dict": model.state_dict(),
                     "tokenizer_sha256": digest,
