@@ -127,7 +127,7 @@ def main() -> None:
     if args.resume:
         if not args.resume.is_file():
             parser.error(f"Checkpoint para retomada não encontrado: {args.resume}")
-        state = torch.load(args.resume, map_location=device, weights_only=False)
+        state = torch.load(args.resume, map_location="cpu", weights_only=False)
         if state.get("model_id") != MODEL_ID:
             parser.error("O checkpoint não pertence ao Nexus esperado.")
         if state.get("corpus_sha256") != corpus_hash or state.get("tokenizer_sha256") != tokenizer_hash:
