@@ -66,6 +66,7 @@ def main() -> None:
         max_new_tokens=args.max_new_tokens,
         temperature=args.temperature,
         top_k=args.top_k,
+        eos_token_id=ByteBPETokenizer.SPECIAL_IDS["<|eos|>"],
     )
     print(tokenizer.decode(generated[0].tolist()))
 
