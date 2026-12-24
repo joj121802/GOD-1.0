@@ -6,6 +6,8 @@ architecture and parameters. It does not call hosted models or external APIs.
 
 from __future__ import annotations
 
+import math
+
 import torch
 from torch import nn
 from torch.nn import functional as F
@@ -22,6 +24,14 @@ class CausalSelfAttention(nn.Module):
         self.proj = nn.Linear(config.d_model, config.d_model, bias=True)
         self.attention_dropout = nn.Dropout(config.dropout)
         self.residual_dropout = nn.Dropout(config.dropout)
+        self.register_buffer(
+            "causal_mask",
+            torch.triu(
+                torch.ones(config.max_seq_len, config.max_seq_len, dtype=torch.bool),
+                diagonal=1,
+            ),
+            persistent=False,
+        )
 
     def forward(self, hidden: torch.Tensor) -> torch.Tensor:
         batch, seq_len, width = hidden.shape
@@ -35,19 +45,13 @@ class CausalSelfAttention(nn.Module):
         key = split_heads(key)
         value = split_heads(value)
 
-        # True entries are blocked. The mask prevents every position from
-        # reading tokens to its right, including during training.
-        causal_mask = torch.triu(
-            torch.ones(seq_len, seq_len, dtype=torch.bool, device=hidden.device),
-            diagonal=1,
-        )
-        attention = F.scaled_dot_product_attention(
-            query,
-            key,
-            value,
-            attn_mask=~causal_mask,
-            dropout_p=self.attention_dropout.p if self.training else 0.0,
-        )
+        # Explicit masked attention keeps the graph exportable to ONNX.
+        scores = torch.matmul(query, key.transpose(-2, -1)) / math.sqrt(self.head_dim)
+        blocked = self.causal_mask[:seq_len, :seq_len]
+        scores = scores.masked_fill(blocked, torch.finfo(scores.dtype).min)
+        weights = F.softmax(scores, dim=-1)
+        weights = self.attention_dropout(weights)
+        attention = torch.matmul(weights, value)
         attention = attention.transpose(1, 2).contiguous().view(batch, seq_len, width)
         return self.residual_dropout(self.proj(attention))
 
