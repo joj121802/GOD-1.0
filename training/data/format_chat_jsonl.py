@@ -9,12 +9,15 @@ from typing import Any
 
 
 def format_conversation(record: dict[str, Any]) -> str:
+    if not isinstance(record, dict):
+        raise ValueError("Each JSONL line must be a JSON object.")
     messages = record.get("messages")
     if not isinstance(messages, list) or not messages:
         raise ValueError("Each JSONL record must contain a non-empty messages array.")
 
     lines: list[str] = []
     pending_user: str | None = None
+    exchange_count = 0
     for message in messages:
         if not isinstance(message, dict):
             raise ValueError("Every message must be a JSON object.")
@@ -37,12 +40,13 @@ def format_conversation(record: dict[str, Any]) -> str:
                 raise ValueError("An assistant response must follow a user message.")
             lines.append(f"Você: {pending_user}\nGOD: {content}")
             pending_user = None
+            exchange_count += 1
         else:
             raise ValueError(f"Unsupported message role: {role!r}")
 
     if pending_user is not None:
         raise ValueError("Conversation ends with an unanswered user message.")
-    if not lines:
+    if exchange_count == 0:
         raise ValueError("Conversation contains no user/assistant exchange.")
     return "\n".join(lines)
 
