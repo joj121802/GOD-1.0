@@ -69,6 +69,21 @@ class GODTransformerTests(unittest.TestCase):
         self.assertTrue(torch.equal(generated[:, :3], prompt))
         self.assertTrue(torch.all((generated >= 0) & (generated < 300)).item())
 
+    def test_generation_never_samples_pad_or_bos(self):
+        prompt = torch.tensor([[1, 7, 9]])
+
+        def checked_sample(probabilities, num_samples):
+            self.assertEqual(1, num_samples)
+            self.assertTrue(torch.all(probabilities[:, 0] == 0).item())
+            self.assertTrue(torch.all(probabilities[:, 1] == 0).item())
+            return torch.tensor([[2]])
+
+        with patch("torch.multinomial", side_effect=checked_sample):
+            generated = self.model.generate(
+                prompt, max_new_tokens=1, eos_token_id=2
+            )
+        self.assertEqual(2, generated[0, -1].item())
+
     def test_generation_stops_after_eos(self):
         prompt = torch.tensor([[1, 7, 9]])
         with patch("torch.multinomial", return_value=torch.tensor([[2]])):
